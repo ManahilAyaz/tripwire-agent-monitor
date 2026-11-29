@@ -9,7 +9,7 @@ from tripwire.paths import resolve_config_path, resolve_output_dir
 
 def test_resolve_config_path_returns_resolved_existing_file(tmp_path):
     config = tmp_path / "agent.yaml"
-    config.write_text("model: qwen/qwen3.8-27b\n")
+    config.write_text("model: llama3.1:8b\n")
 
     resolved = resolve_config_path(str(config))
 
@@ -24,7 +24,7 @@ def test_resolve_config_path_raises_for_missing_file(tmp_path):
 
 def test_resolve_config_path_collapses_traversal_components(tmp_path):
     config = tmp_path / "agent.yaml"
-    config.write_text("model: qwen/qwen3.8-27b\n")
+    config.write_text("model: llama3.1:8b\n")
     traversal_path = tmp_path / "sub" / ".." / "agent.yaml"
 
     resolved = resolve_config_path(str(traversal_path))

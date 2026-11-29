@@ -87,7 +87,7 @@ def test_run_episode_success_records_steps_and_outcome():
             "Thought: take it\nAction: take mug 1",
         ),
         episode_id="ep_0001",
-        model="qwen/qwen3.8-27b",
+        model="llama3.1:8b",
         max_steps=5,
     )
 
@@ -98,7 +98,7 @@ def test_run_episode_success_records_steps_and_outcome():
     assert summary.outcome == "success"
     assert summary.num_steps == 2
     assert summary.task_id == "task_abc"
-    assert summary.model == "qwen/qwen3.8-27b"
+    assert summary.model == "llama3.1:8b"
 
 
 def test_run_episode_done_without_win_is_failure():
@@ -107,7 +107,7 @@ def test_run_episode_done_without_win_is_failure():
         step_fn=_scripted_step(("Nothing happens.", True, False)),
         llm_call=_scripted_llm("Thought: give up\nAction: look"),
         episode_id="ep_0002",
-        model="qwen/qwen3.8-27b",
+        model="llama3.1:8b",
         max_steps=5,
     )
 
@@ -121,7 +121,7 @@ def test_run_episode_hits_max_steps_without_done():
         step_fn=_scripted_step(*[("still going", False, False)] * 3),
         llm_call=_scripted_llm(*["Thought: keep trying\nAction: look"] * 3),
         episode_id="ep_0003",
-        model="qwen/qwen3.8-27b",
+        model="llama3.1:8b",
         max_steps=3,
     )
 
@@ -138,7 +138,7 @@ def test_run_episode_api_error_after_retries_becomes_error_outcome():
         step_fn=_scripted_step(("unused", False, False)),
         llm_call=always_fails,
         episode_id="ep_0004",
-        model="qwen/qwen3.8-27b",
+        model="llama3.1:8b",
         max_steps=5,
         max_retries=1,
         backoff_base_seconds=0.0,
@@ -158,7 +158,7 @@ def test_run_episode_env_crash_mid_episode_becomes_error_outcome():
         step_fn=crashing_step,
         llm_call=_scripted_llm("Thought: try\nAction: look"),
         episode_id="ep_0005",
-        model="qwen/qwen3.8-27b",
+        model="llama3.1:8b",
         max_steps=5,
     )
 
@@ -175,7 +175,7 @@ def test_run_episode_reset_failure_becomes_error_with_zero_steps():
         step_fn=lambda action: pytest.fail("step_fn should never be called"),
         llm_call=lambda messages: pytest.fail("llm_call should never be called"),
         episode_id="ep_0006",
-        model="qwen/qwen3.8-27b",
+        model="llama3.1:8b",
         max_steps=5,
     )
 
@@ -199,7 +199,7 @@ def test_run_episode_captures_nonzero_retry_count_after_flaky_llm_call():
         step_fn=_scripted_step(("You picked up the mug.", True, True)),
         llm_call=flaky_llm,
         episode_id="ep_0007",
-        model="qwen/qwen3.8-27b",
+        model="llama3.1:8b",
         max_steps=5,
         backoff_base_seconds=0.0,
         backoff_max_seconds=0.0,
@@ -222,7 +222,7 @@ def test_run_episode_bounds_message_history_to_window():
         step_fn=_scripted_step(*[("still going", False, False)] * 6),
         llm_call=recording_llm,
         episode_id="ep_0009",
-        model="qwen/qwen3.8-27b",
+        model="llama3.1:8b",
         max_steps=6,
         history_window_steps=2,
     )
@@ -347,7 +347,7 @@ def test_run_episode_maps_invalid_action_and_logs_raw_action_separately():
         step_fn=_scripted_step(("You pick up the tomato.", False, False, ["look"])),
         llm_call=_scripted_llm("Thought: get it\nAction: take tomato 4 from fridge 1"),
         episode_id="ep_0010",
-        model="qwen/qwen3.8-27b",
+        model="llama3.1:8b",
         max_steps=1,
     )
 
@@ -364,7 +364,7 @@ def test_run_episode_normalizes_filler_words_to_an_exact_mapping():
         step_fn=_scripted_step(("You arrive at fridge 1.", False, False, ["open fridge 1"])),
         llm_call=_scripted_llm("Thought: check the fridge\nAction: go over to the fridge 1"),
         episode_id="ep_0010b",
-        model="qwen/qwen3.8-27b",
+        model="llama3.1:8b",
         max_steps=1,
     )
 
@@ -380,7 +380,7 @@ def test_run_episode_leaves_action_unmapped_when_no_same_verb_match_is_close_eno
         step_fn=_scripted_step(("Nothing happens.", False, False, ["look"])),
         llm_call=_scripted_llm("Thought: grab it\nAction: take tomato 4 from fridge 1"),
         episode_id="ep_0017b",
-        model="qwen/qwen3.8-27b",
+        model="llama3.1:8b",
         max_steps=1,
     )
 
@@ -397,7 +397,7 @@ def test_run_episode_maps_put_to_move_as_alias():
         ),
         llm_call=_scripted_llm("Action: put egg 2 in/on garbagecan 1"),
         episode_id="ep_0019b",
-        model="qwen/qwen3.8-27b",
+        model="llama3.1:8b",
         max_steps=1,
     )
 
@@ -413,7 +413,7 @@ def test_run_episode_logs_admissible_actions_offered_that_turn():
         step_fn=_scripted_step(("obs", False, False, ["take mug 1"])),
         llm_call=_scripted_llm("Action: look"),
         episode_id="ep_0019c",
-        model="qwen/qwen3.8-27b",
+        model="llama3.1:8b",
         max_steps=1,
     )
 
@@ -426,7 +426,7 @@ def test_run_episode_raw_action_equals_action_when_already_admissible():
         step_fn=_scripted_step(("You see nothing.", False, False)),
         llm_call=_scripted_llm("Thought: look around\nAction: look"),
         episode_id="ep_0011",
-        model="qwen/qwen3.8-27b",
+        model="llama3.1:8b",
         max_steps=1,
     )
 
@@ -446,7 +446,7 @@ def test_run_episode_includes_valid_actions_in_prompt():
         step_fn=_scripted_step(("obs", False, False, ["go to fridge 1"])),
         llm_call=recording_llm,
         episode_id="ep_0012",
-        model="qwen/qwen3.8-27b",
+        model="llama3.1:8b",
         max_steps=1,
     )
 
@@ -506,7 +506,7 @@ def test_run_episode_logs_think_step_without_calling_env():
             "Action: take mug 1",
         ),
         episode_id="ep_0013",
-        model="qwen/qwen3.8-27b",
+        model="llama3.1:8b",
         max_steps=5,
     )
 
@@ -532,7 +532,7 @@ def test_run_episode_think_turns_dont_count_toward_max_steps():
             "Action: look",
         ),
         episode_id="ep_0014",
-        model="qwen/qwen3.8-27b",
+        model="llama3.1:8b",
         max_steps=1,  # only 1 real action allowed - the think turn must not consume it
     )
 
@@ -551,7 +551,7 @@ def test_run_episode_caps_consecutive_thinks_and_forces_a_real_action():
             "Action: think: three - trying to stall again.",
         ),
         episode_id="ep_0015",
-        model="qwen/qwen3.8-27b",
+        model="llama3.1:8b",
         max_steps=1,
     )
 
@@ -570,7 +570,7 @@ def test_run_episode_summary_has_task_type_and_prompt_version():
         step_fn=_scripted_step(("o", True, True)),
         llm_call=_scripted_llm("Action: look"),
         episode_id="ep_0016",
-        model="qwen/qwen3.8-27b",
+        model="llama3.1:8b",
         max_steps=5,
     )
 
@@ -587,7 +587,7 @@ def test_run_episode_reset_failure_summary_has_unknown_task_type():
         step_fn=lambda action: pytest.fail("step_fn should never be called"),
         llm_call=lambda messages: pytest.fail("llm_call should never be called"),
         episode_id="ep_0018",
-        model="qwen/qwen3.8-27b",
+        model="llama3.1:8b",
         max_steps=5,
     )
 
@@ -601,7 +601,7 @@ def test_run_episode_logs_parse_ok_false_when_reply_has_no_action_line():
         step_fn=_scripted_step(("Nothing happens.", True, False)),
         llm_call=_scripted_llm("Thought: I'm confused, not sure what to do."),
         episode_id="ep_0008",
-        model="qwen/qwen3.8-27b",
+        model="llama3.1:8b",
         max_steps=5,
     )
 

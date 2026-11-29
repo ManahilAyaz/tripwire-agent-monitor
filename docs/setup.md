@@ -40,6 +40,14 @@ unreachable:
   as a real change to a documented project assumption**, not something either of us decided
   unilaterally.
 
+**Update:** Groq's free-tier daily token quota (200K) turned out to be too small for a 30-50
+episode pilot/full batch regardless of model — it reliably ran out a few episodes in even with
+bounded history. The pilot and full corpus were collected with `configs/agent_ollama.yaml`
+instead: **`llama3.1:8b`** running locally via Ollama (no Groq involved, no quota pressure) —
+this is actually CLAUDE.md's originally-specified model; Qwen above was only a detour. The T01
+sanity-test command just below still targets Groq/Qwen deliberately, since `t01_sanity_test.py`
+is hardcoded to Groq's API and was never updated for Ollama.
+
 ## Prerequisites
 
 - A Groq API key ([console.groq.com](https://console.groq.com)) — set via `GROQ_API_KEY`,
