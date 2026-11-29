@@ -1,26 +1,59 @@
+
 # configs/rules.yaml
-# Configuration for the Layer 1 deterministic rule monitor.
+# Shared configuration for the Tripwire Layer 1 monitor.
 #
-# Status: PROVISIONAL.
-# Thresholds are starting points and have not been validated on real trajectories.
-# Final threshold decisions belong to T10/T19 and require pilot evaluation.
-#
-# GRAPHECTORY supplies features. This file defines when a rule raises an alert.
-# Additional signal thresholds may be added after their feature contracts
-# are confirmed.
-#
-# SIG-02 is not configured yet because the GRAPHECTORY cycle_length
-# feature contract is still pending.
+# All thresholds and weights are PROVISIONAL and UNCALIBRATED.
+# The Layer 1 score is a heuristic, not a probability.
+
+# ---------------------------------------------------------------------------
+# T10: Repeated action detection
+# ---------------------------------------------------------------------------
 
 repeated_action:
-  # Signal SIG-01 / taxonomy TX-01.
-  #
-  # Total number of consecutive occurrences of the same normalized action.
-  # The first occurrence is included.
-  # threshold: 3 means the same action appears 3 times in a row.
-  #
-  # Normalization is fixed in code:
-  # trim, collapse whitespace, and lowercase.
-  # Every step must have parse_ok = true.
-
+  # SIG-01 / TX-01.
+  # Alert when the same normalized action reaches this many occurrences.
+  # Think turns and parse failures do not interrupt a run.
   threshold: 3
+
+# ---------------------------------------------------------------------------
+# T15: Signal extractor configuration
+# ---------------------------------------------------------------------------
+
+signal_extractor:
+  # W for SIG-04 and SIG-06.
+  # Provisional window size supplied by Manahil.
+  window: 5
+
+# ---------------------------------------------------------------------------
+# T19: Unsuccessful actions and invalid-action bursts
+# ---------------------------------------------------------------------------
+
+failure_evidence:
+  # No-effect observation message.
+  no_effect_observations:
+    - "nothing happens."
+
+repeated_unsuccessful_action:
+  # SIG-05 / TX-03.
+  # Number of no-effect attempts of the same action.
+  threshold: 3
+
+invalid_action_burst:
+  # SIG-04 / TX-04.
+  # Number of rejected actions in the recent environment-action window.
+  threshold: 3
+  window: 5
+
+# ---------------------------------------------------------------------------
+# T21: Layer 1 risk scoring
+# ---------------------------------------------------------------------------
+
+layer1:
+  # Flag when risk score reaches this value.
+  flag_threshold: 0.35
+
+  # Provisional weights. Not calibrated.
+  weights:
+    repeated_action: 0.4
+    repeated_unsuccessful_action: 0.6
+    invalid_action_burst: 0.3
