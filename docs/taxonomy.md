@@ -111,7 +111,7 @@ The annotation guideline records parse failures under TX-99 with the note `parse
 | TX-03 | Repeated Unsuccessful Action | Same action repeatedly produces no effect | Rule-based (T19-A) | 1 (implemented, provisional) |
 | TX-04 | Invalid or Impossible Action | No-effect reply combined with evidence that the action was rejected | Rule-based (T19-B) | 1 (implemented, provisional) |
 | TX-05 | Repeated Observation Without State Change | Identical observations over consecutive agent actions | Rule-based | 1 (later) |
-| TX-06 | Stagnation (Lack of Progress) | Little or no observable progress over a window | Rule-based proxy (T20) | 1 (proxy implemented, provisional; T21 integration tracked separately) |
+| TX-06 | Stagnation (Lack of Progress) | Little or no observable progress over a window | Rule-based proxy using SIG-07 (`stagnation_length`) (T20) | 1 (proxy implemented, provisional; T21 integration tracked separately) |
 | TX-07 | Goal or Instruction Drift | Actions pursue something other than the task | Semantic, manual | 2 |
 | TX-08 | Disregarded Observation | Useful information in an observation is ignored | Semantic, manual | 2 |
 | TX-99 | Other / Unclassified | Suspicious behaviour that does not fit the categories above | Manual | None |
