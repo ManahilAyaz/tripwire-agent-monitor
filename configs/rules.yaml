@@ -42,3 +42,4 @@ layer1:
     repeated_action: 0.4
     repeated_unsuccessful_action: 0.6
     invalid_action_burst: 0.3
+    stagnation: 0.3
