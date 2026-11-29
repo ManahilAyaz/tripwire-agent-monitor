@@ -25,6 +25,16 @@ invalid_action_burst:
   threshold: 3
   window: 5
 
+
+# T20: Stagnation / no measurable progress (SIG-07 / TX-06)
+# Consumes T15's stagnation_length feature. Does not recalculate it.
+# Threshold is provisional and uncalibrated.
+
+stagnation:
+  # Alert when stagnation_length reaches 10 agent steps.
+  # Think turns and parse failures are not counted.
+  threshold: 10
+
 # T21: Layer 1 risk scoring
 layer1:
   flag_threshold: 0.35
