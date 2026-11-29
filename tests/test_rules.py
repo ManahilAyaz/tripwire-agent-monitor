@@ -1,16 +1,13 @@
 """Unit tests for the repeated-action rule (T10), written for Schema v1.0.
 
-Run from the repository root (the folder that contains srs/, configs/, docs/, tests/):
+Run from the repository root (the folder that contains src/, configs/, docs/, tests/),
+after `pip install -e .` (see README.md):
     python -m pytest tests/test_rules.py -v
 
-ASSUMPTION (documented in CHANGELOG.md): the package folder is srs/Tripwire/ and
-srs/ is the import root, so the module is imported as Tripwire.monitors.rules.
-If your team imports it differently (e.g. `from srs.Tripwire.monitors.rules import ...`),
-change only the import block below.
+The package is src/tripwire/, so the module is imported as tripwire.monitors.rules.
 """
 
 import json
-import sys
 from pathlib import Path
 
 import pytest
@@ -25,9 +22,8 @@ def _find_repo_root() -> Path:
 
 
 ROOT = _find_repo_root()
-sys.path.insert(0, str(ROOT / "srs"))
 
-from Tripwire.monitors.rules import (  # noqa: E402
+from tripwire.monitors.rules import (  # noqa: E402
     DEFAULT_THRESHOLD,
     RepeatedActionConfig,
     check_repeated_actions,
@@ -380,35 +376,73 @@ class TestSummaryRecords:
         assert result.flagged is True and result.skipped == ()
 
 
+
 class TestParseFailures:
     """parse_ok=false means the logger substituted `look`; it is not the agent's action."""
 
-    def test_parse_failure_is_skipped_and_reported(self):
+    def test_parse_failure_is_ignored_not_reported_as_skipped(self):
         records = [step(1, "go to desk 1"), step(2, "look", parse_ok=False)]
         result = check_repeated_actions(records)
-        assert result.num_steps == 2
-        assert len(result.skipped) == 1
-        assert result.skipped[0].record_index == 1 and result.skipped[0].step == 2
-        assert "parse_ok is false" in result.skipped[0].reason  # distinct from "missing/not a boolean"
 
-    def test_three_substituted_looks_are_not_a_repeated_action(self):
+        assert result.num_steps == 1
+        assert result.skipped == ()
+        assert result.ignored_steps == (2,)
+
+    def test_three_substituted_looks_are_ignored(self):
         result = check_repeated_actions(looks(1, 3, parse_ok=False))
+
         assert result.flagged is False
         assert result.max_run_length == 0
-        assert len(result.skipped) == 3
+        assert result.num_steps == 0
+        assert result.skipped == ()
+        assert result.ignored_steps == (1, 2, 3)
 
-    def test_parse_failure_in_the_middle_interrupts_a_run(self):
-        records = [step(1, "look"), step(2, "look", parse_ok=False), step(3, "look")]
-        assert check_repeated_actions(records, RepeatedActionConfig(threshold=2)).flagged is False
+    def test_parse_failure_does_not_interrupt_a_run(self):
+        records = [
+            step(1, "look"),
+            step(2, "look", parse_ok=False),
+            step(3, "look"),
+        ]
+
+        result = check_repeated_actions(records, RepeatedActionConfig(threshold=2))
+
+        assert result.flagged is True
+        assert result.runs[0].step_indexes == (1, 3)
+        assert result.first_alert_step == 3
+        assert result.ignored_steps == (2,)
+        assert result.skipped == ()
 
     def test_parse_failure_does_not_extend_a_real_run(self):
         records = looks(1, 2) + [step(3, "look", parse_ok=False)]
-        assert check_repeated_actions(records).flagged is False
+        result = check_repeated_actions(records)
+
+        assert result.flagged is False
+        assert result.max_run_length == 2
+        assert result.ignored_steps == (3,)
+        assert result.skipped == ()
+
+    def test_think_and_parse_failure_both_bridge_a_run(self):
+        records = [
+            step(1, "look"),
+            think(2),
+            step(3, "look"),
+            step(4, "look", parse_ok=False),
+            step(5, "look"),
+        ]
+
+        result = check_repeated_actions(records)
+
+        assert result.flagged is True
+        assert result.runs[0].step_indexes == (1, 3, 5)
+        assert result.runs[0].alert_step == 5
+        assert result.ignored_steps == (2, 4)
+        assert result.skipped == ()
 
     @pytest.mark.parametrize("value", [None, "true", 1, 0])
     def test_missing_or_non_boolean_parse_ok_is_unusable(self, value):
         records = looks(1, 2) + [step(3, "look", parse_ok=value)]
         result = check_repeated_actions(records)
+
         assert result.flagged is False
         assert "parse_ok" in result.skipped[0].reason
 
@@ -416,8 +450,11 @@ class TestParseFailures:
         records = looks(1, 2)
         record = step(3, "look")
         del record["parse_ok"]
+
         result = check_repeated_actions(records + [record])
-        assert result.flagged is False and len(result.skipped) == 1
+
+        assert result.flagged is False
+        assert len(result.skipped) == 1
 
 
 class TestRetryCount:
@@ -524,17 +561,22 @@ class TestNoFutureInformation:
 # Output
 # ---------------------------------------------------------------------------
 
-class TestOutput:
+class TestOutput:       
     def test_result_is_json_serialisable(self):
-        result = check_repeated_actions(looks(1, 3) + [step(4, "look", parse_ok=False)])
+        result = check_repeated_actions(
+            looks(1, 3) + [step(4, "look", parse_ok=False)]
+        )
         data = json.loads(json.dumps(result.to_dict()))
+
         assert data["flagged"] is True
         assert data["rule_id"] == "repeated_action"
         assert data["taxonomy_id"] == "TX-01"
         assert data["signal_id"] == "SIG-01"
         assert data["first_alert_step"] == 3
         assert data["runs"][0]["step_indexes"] == [1, 2, 3]
-        assert data["skipped"][0]["step"] == 4
+        assert data["skipped"] == []
+        assert data["ignored_steps"] == [4]
+
 
     def test_summary_text(self):
         assert "not a confirmed failure" in detect_repeated_actions(["x"] * 3).summary
@@ -602,3 +644,95 @@ class TestConfig:
     def test_missing_config_file(self, tmp_path):
         with pytest.raises(FileNotFoundError):
             load_config(tmp_path / "does_not_exist.yaml")
+
+
+# ---------------------------------------------------------------------------
+# Think turns (schema v1.2+): is_think = true steps are ignored, not interruptions
+# ---------------------------------------------------------------------------
+
+def think(n, **extra):
+    """A ReAct think turn: never sent to the environment, action is empty."""
+    return step(n, "", observation="OK.", is_think=True, **extra)
+
+
+class TestThinkTurns:
+    def test_think_turns_do_not_interrupt_a_run(self):
+        records = [step(1, "look"), think(2), step(3, "look"), think(4), step(5, "look")]
+        result = check_repeated_actions(records)
+        assert result.flagged is True
+        run = result.runs[0]
+        assert run.step_indexes == (1, 3, 5)
+        assert run.alert_step == 5
+        assert result.ignored_steps == (2, 4)
+
+    def test_think_turns_are_not_counted_or_reported_as_skipped(self):
+        result = check_repeated_actions([step(1, "go to desk 1"), think(2), step(3, "take pen 1 from desk 1")])
+        assert result.num_steps == 2
+        assert result.skipped == ()
+        assert result.ignored_steps == (2,)
+
+    def test_think_turn_does_not_extend_a_run(self):
+        result = check_repeated_actions([step(1, "look"), think(2), step(3, "look")])
+        assert result.flagged is False
+        assert result.max_run_length == 2
+
+    def test_different_action_after_think_still_interrupts(self):
+        records = [step(1, "look"), think(2), step(3, "go to desk 1"), step(4, "look"), step(5, "look")]
+        assert check_repeated_actions(records).flagged is False
+
+    def test_gap_not_explained_by_think_turn_still_ends_the_run(self):
+        records = [step(1, "look"), think(2), step(4, "look"), step(5, "look")]  # step 3 is missing
+        result = check_repeated_actions(records)
+        assert result.flagged is False
+        assert result.max_run_length == 2
+
+    def test_think_at_start_and_end(self):
+        records = [think(1), step(2, "look"), step(3, "look"), step(4, "look"), think(5)]
+        result = check_repeated_actions(records)
+        assert result.flagged is True and result.runs[0].step_indexes == (2, 3, 4)
+
+    def test_only_think_turns(self):
+        result = check_repeated_actions([think(1), think(2)])
+        assert result.flagged is False and result.num_steps == 0 and result.max_run_length == 0
+
+    def test_think_turn_is_ignored_whatever_its_other_fields_say(self):
+        odd = step(2, "look", is_think=True, parse_ok=False, observation="OK.")
+        records = [step(1, "look"), odd, step(3, "look"), step(4, "look")]
+        result = check_repeated_actions(records)
+        assert result.flagged is True and result.skipped == ()
+
+    def test_think_thoughts_are_not_used(self):
+        records = [step(1, "look"), think(2, thought="same"), step(3, "look"), think(4, thought="same")]
+        assert check_repeated_actions(records).flagged is False  # repeated thoughts are not repeated actions
+
+    def test_missing_is_think_means_normal_step(self):
+        assert "is_think" not in step(1, "look")
+        assert check_repeated_actions(looks(1, 3)).flagged is True
+
+    def test_non_boolean_is_think_is_unusable_and_breaks_the_run(self):
+        records = [step(1, "look"), step(2, "look", is_think="yes"), step(3, "look")]
+        result = check_repeated_actions(records)
+        assert result.flagged is False
+        assert len(result.skipped) == 1 and "is_think" in result.skipped[0].reason
+
+    def test_think_turn_with_invalid_step_is_unusable(self):
+        records = [step(1, "look"), think("x"), step(3, "look"), step(4, "look")]
+        result = check_repeated_actions(records)
+        assert len(result.skipped) == 1
+        assert result.flagged is False
+
+    def test_ignored_steps_argument_of_the_core_function(self):
+        result = detect_repeated_actions(["a", "a", "a"], step_indexes=[1, 3, 5], ignored_steps=[2, 4])
+        assert result.flagged is True
+        assert detect_repeated_actions(["a", "a", "a"], step_indexes=[1, 3, 5]).flagged is False
+
+    def test_ignored_steps_in_to_dict(self):
+        data = check_repeated_actions([step(1, "look"), think(2), step(3, "look")]).to_dict()
+        assert data["ignored_steps"] == [2]
+        json.dumps(data)
+
+    def test_prefix_result_is_the_same_whatever_comes_later(self):
+        full = [step(1, "look"), think(2), step(3, "look"), step(4, "look"), think(5), step(6, "go to desk 1")]
+        at_4 = check_repeated_actions(full[:4])
+        assert at_4.flagged is True and at_4.first_alert_step == 4
+        assert check_repeated_actions(full).first_alert_step == 4
