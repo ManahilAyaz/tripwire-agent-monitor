@@ -1,26 +1,30 @@
+
 # configs/rules.yaml
-# Configuration for the Layer 1 deterministic rule monitor.
-#
-# Status: PROVISIONAL.
-# Thresholds are starting points and have not been validated on real trajectories.
-# Final threshold decisions belong to T10/T19 and require pilot evaluation.
-#
-# GRAPHECTORY supplies features. This file defines when a rule raises an alert.
-# Additional signal thresholds may be added after their feature contracts
-# are confirmed.
-#
-# SIG-02 is not configured yet because the GRAPHECTORY cycle_length
-# feature contract is still pending.
+# Layer 1 deterministic rule monitor configuration.
+# All thresholds and weights are provisional and uncalibrated.
 
+# T10: Repeated action rule (SIG-01 / TX-01)
 repeated_action:
-  # Signal SIG-01 / taxonomy TX-01.
-  #
-  # Total number of consecutive occurrences of the same normalized action.
-  # The first occurrence is included.
-  # threshold: 3 means the same action appears 3 times in a row.
-  #
-  # Normalization is fixed in code:
-  # trim, collapse whitespace, and lowercase.
-  # Every step must have parse_ok = true.
-
   threshold: 3
+
+# T19: Evidence used to identify unsuccessful or rejected actions
+failure_evidence:
+  no_effect_observations:
+    - "Nothing happens."
+
+# T19-A: Repeated unsuccessful action (SIG-05 / TX-03)
+repeated_unsuccessful_action:
+  threshold: 3
+
+# T19-B: Invalid action burst (SIG-04 / TX-04)
+invalid_action_burst:
+  threshold: 3
+  window: 5
+
+# T21: Layer 1 risk scoring
+layer1:
+  flag_threshold: 0.35
+  weights:
+    repeated_action: 0.4
+    repeated_unsuccessful_action: 0.6
+    invalid_action_burst: 0.3
