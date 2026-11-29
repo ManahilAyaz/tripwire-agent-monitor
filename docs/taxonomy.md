@@ -227,8 +227,8 @@ Several categories can describe the same steps. One pattern may have a main cate
 |---|---|
 | TX-01 | SIG-01, SIG-06 |
 | TX-02 | SIG-02, SIG-06 |
-| TX-03 | SIG-04, SIG-05 |
-| TX-04 | SIG-04 (candidate evidence only; a no-effect message alone does not establish invalidity) |
+| TX-03 | SIG-04, SIG-05 (related signal definitions; T19-A independently assesses trajectory records) |
+| TX-04 | SIG-04 (related signal definition; T19-B independently assesses rejection evidence from trajectory records) |
 | TX-05 | SIG-03 |
 | TX-06 | SIG-07, SIG-06 |
 | TX-07 | SIG-08 |
