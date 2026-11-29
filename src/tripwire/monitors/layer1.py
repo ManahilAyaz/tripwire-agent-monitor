@@ -1,267 +1,255 @@
+"""Layer 1 integration: T10 repeated actions, T19 failure rules, and T20 stagnation.
 
-"""Layer 1 integration (T21): rule evidence -> per-step risk score and flag.
-
-Scope
------
-FYP-I, detection only. The score is a HEURISTIC and is UNCALIBRATED.
-Weights and the flag threshold are provisional configuration values, not
-probabilities. A flag is not a confirmed failure. Nothing here corrects or
-steers the agent.
-
-Rules combined
---------------
-repeated_action               T10  rules.py
-repeated_unsuccessful_action  T19  failure_rules.py
-invalid_action_burst          T19  failure_rules.py
-stagnation                    T20  stagnation.py (uses T15 SIG-07)
-
-Stagnation is reported as unavailable if T15's extractor cannot be imported
-or cannot process the supplied prefix. T10 and T19 continue to work.
-
-Scoring
--------
-Rules describing the same behaviour share a group. A group contributes only
-its largest firing weight. Different groups are combined using:
-
-    risk_score = 1 - product(1 - group_weight)
-
-The score is heuristic and uncalibrated.
-
-Prefix only
------------
-Only the records supplied to evaluate() are processed. evaluate_prefix()
-uses load_prefix() and passes its initial observation to T15. No outcome or
-future steps are used.
+Layer 1 is a deterministic, prefix-only monitor. A flag means suspicious
+behaviour, not a confirmed episode failure. This module does not steer the
+agent and does not inspect episode outcomes or future trajectory steps.
 """
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Iterable, Mapping, Optional
 
-from tripwire.monitors import failure_rules, rules, stagnation
-from tripwire.monitors.failure_rules import (
-    BURST_RULE_ID,
-    UNSUCCESSFUL_RULE_ID,
-    FailureRulesConfig,
-    check_repeated_failures,
-)
+import yaml
+
 from tripwire.monitors.rules import (
-    DEFAULT_CONFIG_PATH,
-    SkippedRecord,
     RepeatedActionConfig,
     check_repeated_actions,
-    extract_actions_and_think_steps,
+)
+from tripwire.monitors.failure_rules import (
+    FailureRulesConfig,
+    check_repeated_failures,
 )
 from tripwire.monitors.stagnation import (
     StagnationConfig,
     detect_stagnation,
     signals_from_steps,
 )
-from tripwire.trajectory.logger import load_prefix
-
-
-REPEATED_ACTION_RULE_ID = rules.RULE_ID
-STAGNATION_RULE_ID = stagnation.RULE_ID
 
 RULE_IDS = (
-    REPEATED_ACTION_RULE_ID,
-    UNSUCCESSFUL_RULE_ID,
-    BURST_RULE_ID,
-    STAGNATION_RULE_ID,
+    "repeated_action",
+    "repeated_unsuccessful_action",
+    "invalid_action_burst",
+    "stagnation",
 )
-
-GROUP_OF = {
-    REPEATED_ACTION_RULE_ID: "same_action_repetition",
-    UNSUCCESSFUL_RULE_ID: "same_action_repetition",
-    BURST_RULE_ID: "rejected_actions",
-    STAGNATION_RULE_ID: "no_progress",
-}
-
-STAGNATION_UNAVAILABLE = "unavailable:"
-
-SCORE_NOTE = (
-    "Heuristic, uncalibrated score in [0, 1] (not a probability). "
-    "Weights and the flag threshold are hand-chosen provisional values."
-)
+STAGNATION_RULE_ID = "stagnation"
+STAGNATION_UNAVAILABLE = "unavailable"
 
 DEFAULT_FLAG_THRESHOLD = 0.35
-
 DEFAULT_WEIGHTS = {
-    REPEATED_ACTION_RULE_ID: 0.4,
-    UNSUCCESSFUL_RULE_ID: 0.6,
-    BURST_RULE_ID: 0.3,
-    STAGNATION_RULE_ID: 0.3,
+    "repeated_action": 0.4,
+    "repeated_unsuccessful_action": 0.6,
+    "invalid_action_burst": 0.3,
+    "stagnation": 0.3,
 }
+GROUP_OF = {
+    "repeated_action": "same_action_repetition",
+    "repeated_unsuccessful_action": "same_action_repetition",
+    "invalid_action_burst": "rejected_actions",
+    "stagnation": "no_progress",
+}
+DEFAULT_CONFIG_PATH = Path(__file__).resolve().parents[3] / "configs" / "rules.yaml"
 
 
-# ---------------------------------------------------------------------------
-# Configuration
-# ---------------------------------------------------------------------------
+def _valid_positive_int(value: Any) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool) and value >= 1
 
-def _is_number(value: Any) -> bool:
-    return isinstance(value, (int, float)) and not isinstance(value, bool)
+
+def _validate_weights(weights: Mapping) -> dict:
+    if not isinstance(weights, Mapping):
+        raise ValueError("weights must be a mapping")
+    if set(weights) != set(RULE_IDS):
+        missing = set(RULE_IDS) - set(weights)
+        extra = set(weights) - set(RULE_IDS)
+        raise ValueError(f"weights must contain exactly {RULE_IDS}; missing={sorted(missing)}, extra={sorted(extra)}")
+    cleaned = {}
+    for rule_id in RULE_IDS:
+        value = weights[rule_id]
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not 0 <= value <= 1:
+            raise ValueError(f"weight for {rule_id!r} must be a number between 0 and 1")
+        cleaned[rule_id] = float(value)
+    return cleaned
 
 
 @dataclass(frozen=True)
 class Layer1Config:
     flag_threshold: float = DEFAULT_FLAG_THRESHOLD
-    weights: Mapping = field(default_factory=lambda: dict(DEFAULT_WEIGHTS))
-    repeated_action: RepeatedActionConfig = field(
-        default_factory=RepeatedActionConfig
-    )
-    failure_rules: FailureRulesConfig = field(
-        default_factory=FailureRulesConfig
-    )
-    stagnation: StagnationConfig = field(
-        default_factory=StagnationConfig
-    )
+    weights: Mapping[str, float] = field(default_factory=lambda: dict(DEFAULT_WEIGHTS))
+    repeated_action: RepeatedActionConfig = field(default_factory=RepeatedActionConfig)
+    failure_rules: FailureRulesConfig = field(default_factory=FailureRulesConfig)
+    stagnation: StagnationConfig = field(default_factory=StagnationConfig)
 
     def __post_init__(self) -> None:
         if (
-            not _is_number(self.flag_threshold)
-            or not 0 < self.flag_threshold <= 1
+            isinstance(self.flag_threshold, bool)
+            or not isinstance(self.flag_threshold, (int, float))
+            or not 0 <= self.flag_threshold <= 1
         ):
-            raise ValueError(
-                "flag_threshold must be a number with "
-                f"0 < value <= 1, got {self.flag_threshold!r}"
-            )
-
-        if (
-            not isinstance(self.weights, Mapping)
-            or set(self.weights) != set(RULE_IDS)
-        ):
-            raise ValueError(
-                f"weights must have exactly these keys: {list(RULE_IDS)}"
-            )
-
-        for name, value in self.weights.items():
-            if not _is_number(value) or not 0 <= value <= 1:
-                raise ValueError(
-                    f"weight for {name!r} must be a number from 0 to 1, "
-                    f"got {value!r}"
-                )
-
+            raise ValueError("flag_threshold must be a number between 0 and 1")
+        object.__setattr__(self, "flag_threshold", float(self.flag_threshold))
+        object.__setattr__(self, "weights", _validate_weights(self.weights))
         if not isinstance(self.repeated_action, RepeatedActionConfig):
             raise ValueError("repeated_action must be a RepeatedActionConfig")
-
         if not isinstance(self.failure_rules, FailureRulesConfig):
             raise ValueError("failure_rules must be a FailureRulesConfig")
-
         if not isinstance(self.stagnation, StagnationConfig):
             raise ValueError("stagnation must be a StagnationConfig")
 
 
 def load_config(path: Optional[Path] = None) -> Layer1Config:
-    """Load Layer 1, T10, T19 and T20 configuration from rules.yaml."""
-    try:
-        import yaml
-    except ImportError as exc:
-        raise ImportError(
-            "PyYAML is needed to read rules.yaml: pip install pyyaml"
-        ) from exc
-
+    """Load all Layer 1 settings from configs/rules.yaml."""
     config_path = Path(path) if path is not None else DEFAULT_CONFIG_PATH
-
-    with open(config_path, "r", encoding="utf-8") as handle:
+    with config_path.open("r", encoding="utf-8") as handle:
         data = yaml.safe_load(handle)
-
     if not isinstance(data, Mapping):
         raise ValueError(f"{config_path}: top level must be a mapping")
 
     section = data.get("layer1")
-
     if not isinstance(section, Mapping):
-        raise ValueError(
-            f"{config_path}: missing or invalid 'layer1' section"
-        )
-
-    unknown = set(section) - {"flag_threshold", "weights"}
-    if unknown:
-        raise ValueError(
-            f"Unknown keys in 'layer1' config: {sorted(unknown)}"
-        )
-
-    missing = {"flag_threshold", "weights"} - set(section)
-    if missing:
-        raise ValueError(
-            f"Missing keys in 'layer1' config: {sorted(missing)}"
-        )
+        raise ValueError(f"{config_path}: missing or invalid 'layer1' section")
+    allowed = {"flag_threshold", "weights"}
+    unknown = set(section) - allowed
+    missing = allowed - set(section)
+    if unknown or missing:
+        raise ValueError(f"Invalid layer1 section: missing={sorted(missing)}, unknown={sorted(unknown)}")
 
     weights = section["weights"]
-    if isinstance(weights, Mapping):
-        weights = dict(weights)
-
+    if not isinstance(weights, Mapping):
+        raise ValueError("'layer1.weights' must be a mapping")
     return Layer1Config(
         flag_threshold=section["flag_threshold"],
         weights=weights,
-        repeated_action=rules.load_config(config_path),
-        failure_rules=failure_rules.load_config(config_path),
-        stagnation=stagnation.load_config(config_path),
+        repeated_action=RepeatedActionConfig(**{"threshold": _required_section(data, "repeated_action", {"threshold"})["threshold"]}),
+        failure_rules=_failure_config_from_data(data, config_path),
+        stagnation=StagnationConfig(**{"threshold": _required_section(data, "stagnation", {"threshold"})["threshold"]}),
     )
 
 
-# ---------------------------------------------------------------------------
-# Output types
-# ---------------------------------------------------------------------------
+def _required_section(data: Mapping, name: str, keys: set) -> Mapping:
+    value = data.get(name)
+    if not isinstance(value, Mapping):
+        raise ValueError(f"Missing or invalid '{name}' section")
+    missing = keys - set(value)
+    unknown = set(value) - keys
+    if missing or unknown:
+        raise ValueError(f"Invalid '{name}' section: missing={sorted(missing)}, unknown={sorted(unknown)}")
+    return value
+
+
+def _failure_config_from_data(data: Mapping, config_path: Path) -> FailureRulesConfig:
+    evidence = _required_section(data, "failure_evidence", {"no_effect_observations"})
+    unsuccessful = _required_section(data, "repeated_unsuccessful_action", {"threshold"})
+    burst = _required_section(data, "invalid_action_burst", {"threshold", "window"})
+    return FailureRulesConfig(
+        unsuccessful_threshold=unsuccessful["threshold"],
+        burst_threshold=burst["threshold"],
+        burst_window=burst["window"],
+        no_effect_observations=tuple(evidence["no_effect_observations"] or ()),
+    )
+
+
+def combine_scores(fired_rules: Iterable[str], weights: Mapping[str, float]):
+    """Combine rule weights by group, then combine independent groups by noisy-OR.
+
+    Rules in the same group are not double-counted: the group's score is the
+    largest weight among its fired rules.
+    """
+    fired = set(fired_rules)
+    unknown = fired - set(RULE_IDS)
+    if unknown:
+        raise ValueError(f"Unknown rule IDs: {sorted(unknown)}")
+    validated = _validate_weights(weights)
+    group_scores = {}
+    for rule_id in RULE_IDS:
+        if rule_id in fired:
+            group = GROUP_OF[rule_id]
+            group_scores[group] = max(group_scores.get(group, 0.0), validated[rule_id])
+    score = 1.0
+    for group_score in group_scores.values():
+        score *= 1.0 - group_score
+    return 1.0 - score, tuple(sorted(group_scores.items()))
+
 
 @dataclass(frozen=True)
 class StepRisk:
     step: int
     risk_score: float
-    flag: bool
-    fired_rules: tuple
-    group_scores: tuple
-    evidence: tuple
+    fired_rules: tuple = ()
+    evidence: tuple = ()
+    group_scores: tuple = ()
+    flag: bool = False
+    record_index: Optional[int] = None
+
+    def to_dict(self) -> dict:
+        return {
+            "step": self.step,
+            "risk_score": self.risk_score,
+            "fired_rules": list(self.fired_rules),
+            "evidence": list(self.evidence),
+            "group_scores": [{"group": name, "score": score} for name, score in self.group_scores],
+            "flag": self.flag,
+            "record_index": self.record_index,
+        }
+
+
+@dataclass(frozen=True)
+class Layer1SkippedRecord:
+    record_index: int
+    step: Optional[int]
+    reason: str
 
 
 @dataclass(frozen=True)
 class Layer1Result:
     steps: tuple
-    flag_threshold: float
-    rule_status: Mapping
+    config: Layer1Config
     skipped: tuple = ()
     ignored_steps: tuple = ()
     gaps: tuple = ()
-    score_note: str = SCORE_NOTE
+    rule_status: Mapping[str, str] = field(default_factory=dict)
     stagnation_unavailable: tuple = ()
+    score_note: str = (
+        "Rules in the same group use the maximum weight; independent groups are combined using noisy-OR."
+    )
 
     @property
     def flagged_steps(self) -> tuple:
-        return tuple(s.step for s in self.steps if s.flag)
+        return tuple(item for item in self.steps if item.flag)
 
     @property
     def first_flag_step(self) -> Optional[int]:
-        return next(
-            (s.step for s in self.steps if s.flag),
-            None,
-        )
+        return min((item.step for item in self.flagged_steps), default=None)
 
     @property
     def max_risk_score(self) -> float:
-        return max(
-            (s.risk_score for s in self.steps),
-            default=0.0,
-        )
+        return max((item.risk_score for item in self.steps), default=0.0)
+
+    @property
+    def summary(self) -> str:
+        if self.flagged_steps:
+            return (
+                f"FLAGGED at {len(self.flagged_steps)} step(s); first flag at step "
+                f"{self.first_flag_step}. This is a suspicious pattern, not a confirmed failure."
+            )
+        return "Not flagged: no step reached the Layer 1 risk threshold."
 
     def to_dict(self) -> dict:
         return {
-            "score_note": self.score_note,
-            "flag_threshold": self.flag_threshold,
-            "rule_status": dict(self.rule_status),
-            "first_flag_step": self.first_flag_step,
+            "summary": self.summary,
+            "flag_threshold": self.config.flag_threshold,
             "max_risk_score": self.max_risk_score,
-            "ignored_steps": list(self.ignored_steps),
-            "gaps": [list(g) for g in self.gaps],
+            "first_flag_step": self.first_flag_step,
+            "steps": [item.to_dict() for item in self.steps],
+            "flagged_steps": [item.step for item in self.flagged_steps],
             "skipped": [
-                {
-                    "record_index": s.record_index,
-                    "step": s.step,
-                    "reason": s.reason,
-                }
-                for s in self.skipped
+                {"record_index": item.record_index, "step": item.step, "reason": item.reason}
+                for item in self.skipped
             ],
+            "ignored_steps": list(self.ignored_steps),
+            "gaps": [list(pair) for pair in self.gaps],
+            "rule_status": dict(self.rule_status),
             "stagnation_unavailable": [
                 {
                     "record_index": item.record_index,
@@ -270,175 +258,48 @@ class Layer1Result:
                 }
                 for item in self.stagnation_unavailable
             ],
-            "steps": [
-                {
-                    "step": s.step,
-                    "risk_score": s.risk_score,
-                    "flag": s.flag,
-                    "fired_rules": list(s.fired_rules),
-                    "group_scores": {
-                        group: value for group, value in s.group_scores
-                    },
-                    "evidence": list(s.evidence),
-                }
-                for s in self.steps
-            ],
+            "score_note": self.score_note,
         }
 
+    def to_json(self, **kwargs) -> str:
+        return json.dumps(self.to_dict(), **kwargs)
 
-# ---------------------------------------------------------------------------
-# Scoring helpers
-# ---------------------------------------------------------------------------
 
-def combine_scores(fired: Iterable, weights: Mapping) -> tuple:
-    """Combine firing rules without double-counting rules in the same group."""
-    best = {}
+def _is_step_record(record: Any) -> bool:
+    return isinstance(record, Mapping) and record.get("type") == "step"
 
-    for rule_id in fired:
-        if rule_id not in GROUP_OF:
-            raise ValueError(f"Unknown rule ID: {rule_id!r}")
 
-        group = GROUP_OF[rule_id]
-        best[group] = max(
-            best.get(group, 0.0),
-            float(weights[rule_id]),
+def _valid_agent_step_records(records: Iterable) -> list:
+    """Return usable agent-step records for the per-step Layer 1 output."""
+    result = []
+    for record in records:
+        if not _is_step_record(record):
+            continue
+        step = record.get("step")
+        if not _valid_positive_int(step):
+            continue
+        if record.get("parse_ok") is not True or record.get("is_think") is True:
+            continue
+        if "is_think" in record and not isinstance(record["is_think"], bool):
+            continue
+        result.append(record)
+    return result
+
+
+def _merge_skipped(t10_skipped, t19_skipped) -> tuple:
+    """Merge T10/T19 skipped records without duplicating a record index."""
+    merged = {}
+    for item in t10_skipped:
+        merged[item.record_index] = Layer1SkippedRecord(
+            item.record_index, item.step, f"repeated_action: {item.reason}"
         )
-
-    remaining = 1.0
-
-    for value in best.values():
-        remaining *= 1.0 - value
-
-    return 1.0 - remaining, tuple(sorted(best.items()))
-
-
-def _repeated_action_firings(
-    result: rules.RepeatedActionResult,
-    threshold: int,
-) -> dict:
-    """Return evidence for each step at or beyond the run threshold."""
-    firings = {}
-
-    for run in result.runs:
-        for count, step_number in enumerate(run.step_indexes, start=1):
-            if count >= threshold:
-                firings[step_number] = (
-                    f"{REPEATED_ACTION_RULE_ID}: {run.action!r} issued "
-                    f"{count} times in a row "
-                    f"(steps {list(run.step_indexes[:count])}); "
-                    f"threshold {threshold}."
-                )
-
-    return firings
-
-
-def _merge_skipped(*groups: tuple) -> tuple:
-    """Merge skipped records from T10 and T19 without duplicate entries."""
-    by_index = {}
-
-    for rule_name, skipped_items in groups:
-        for item in skipped_items:
-            entry = by_index.setdefault(
-                item.record_index,
-                [item.step, []],
-            )
-
-            if entry[0] is None:
-                entry[0] = item.step
-
-            reason_pair = (rule_name, item.reason)
-
-            if reason_pair not in entry[1]:
-                entry[1].append(reason_pair)
-
-    merged = []
-
-    for index in sorted(by_index):
-        step_number, reasons = by_index[index]
-        texts = {reason for _, reason in reasons}
-
-        both_agree = (
-            len({name for name, _ in reasons}) == len(groups)
-            and len(texts) == 1
+    for item in t19_skipped:
+        # Prefer T19's explanation when both monitors reject the same record.
+        merged[item.record_index] = Layer1SkippedRecord(
+            item.record_index, item.step, f"failure_rules: {item.reason}"
         )
+    return tuple(merged[index] for index in sorted(merged))
 
-        if both_agree:
-            reason = next(iter(texts))
-        else:
-            reason = "; ".join(
-                f"{name}: {text}"
-                for name, text in reasons
-            )
-
-        merged.append(
-            SkippedRecord(index, step_number, reason)
-        )
-
-    return tuple(merged)
-
-
-def _step_records(records: list) -> list:
-    """Keep only schema step records for the T15 extractor."""
-    return [
-        record
-        for record in records
-        if isinstance(record, Mapping)
-        and record.get("type") == "step"
-    ]
-
-
-def _get_stagnation_result(
-    records: list,
-    cfg: Layer1Config,
-    signals: Optional[Iterable],
-    initial_observation: Optional[str],
-):
-    """Get T20 result while keeping T10/T19 independent of T15 failures."""
-    try:
-        if signals is None:
-            step_records = _step_records(records)
-            signal_rows = signals_from_steps(
-                step_records,
-                initial_observation,
-            )
-        else:
-            signal_rows = list(signals)
-
-        result = detect_stagnation(
-            signal_rows,
-            cfg.stagnation,
-        )
-
-        if result.num_agent_steps == 0:
-            status = (
-                f"{STAGNATION_UNAVAILABLE} no usable stagnation_length "
-                f"({len(result.unavailable)} unavailable row(s))"
-            )
-        elif result.unavailable:
-            status = (
-                f"active ({len(result.unavailable)} row(s) unavailable)"
-            )
-        else:
-            status = "active"
-
-        return result, status
-
-    except ImportError as exc:
-        return None, (
-            f"{STAGNATION_UNAVAILABLE} "
-            f"T15 extractor cannot be imported: {exc}"
-        )
-
-    except Exception as exc:
-        return None, (
-            f"{STAGNATION_UNAVAILABLE} "
-            f"T15 extractor rejected the prefix: {exc}"
-        )
-
-
-# ---------------------------------------------------------------------------
-# Layer 1 evaluation
-# ---------------------------------------------------------------------------
 
 def evaluate(
     records: Iterable,
@@ -446,142 +307,152 @@ def evaluate(
     signals: Optional[Iterable] = None,
     initial_observation: Optional[str] = None,
 ) -> Layer1Result:
-    """Evaluate a prefix and return per-step heuristic risk scores.
+    """Evaluate one trajectory prefix using T10, T19, and T20.
 
-    If ready-made T15 signal rows are supplied through signals=, they are used
-    directly. Otherwise, the T15 SignalExtractor is called. If T15 is
-    unavailable, T10 and T19 are still evaluated normally.
+    ``signals`` may contain precomputed T15 signal rows. When supplied, the
+    T15 extractor is not imported or called. Otherwise T20 asks the T15
+    extractor to derive SIG-07 from the step records and initial observation.
     """
-    cfg = config if config is not None else load_config()
-
     if records is None or isinstance(records, (str, bytes)):
-        raise TypeError("records must be a sequence of records")
-
+        raise TypeError("records must be a sequence of trajectory records")
     records = list(records)
+    cfg = config if config is not None else Layer1Config()
 
-    # T10 and T19 operate independently of T20.
-    action_result = check_repeated_actions(
-        records,
-        cfg.repeated_action,
+    t10 = check_repeated_actions(records, config=cfg.repeated_action)
+    t19 = check_repeated_failures(records, config=cfg.failure_rules)
+
+    step_records = [record for record in records if _is_step_record(record)]
+    status = {
+        "repeated_action": "active",
+        "repeated_unsuccessful_action": "active",
+        "invalid_action_burst": "active",
+    }
+    stagnation_result = None
+    stagnation_error = None
+
+    if signals is None:
+        try:
+            signal_rows = signals_from_steps(step_records, initial_observation)
+        except ImportError as exc:
+            signal_rows = None
+            stagnation_error = f"T15 extractor cannot be imported: {exc}"
+        except Exception as exc:
+            signal_rows = None
+            stagnation_error = f"T15 extractor rejected the prefix: {type(exc).__name__}: {exc}"
+    else:
+        signal_rows = list(signals)
+
+    if signal_rows is not None:
+        try:
+            stagnation_result = detect_stagnation(signal_rows, config=cfg.stagnation)
+        except Exception as exc:
+            stagnation_error = f"T15 signal rows were rejected: {type(exc).__name__}: {exc}"
+
+    stagnation_unavailable = tuple(
+        getattr(stagnation_result, "unavailable", ()) if stagnation_result is not None else ()
     )
+    if stagnation_result is None:
+        status[STAGNATION_RULE_ID] = f"{STAGNATION_UNAVAILABLE}: {stagnation_error or 'T15 signals unavailable'}"
+    elif stagnation_result.num_agent_steps == 0:
+        detail = "no usable stagnation_length"
+        if stagnation_unavailable:
+            detail += f" ({len(stagnation_unavailable)} row(s) unavailable)"
+        status[STAGNATION_RULE_ID] = f"{STAGNATION_UNAVAILABLE}: {detail}"
+    elif stagnation_unavailable:
+        status[STAGNATION_RULE_ID] = f"active ({len(stagnation_unavailable)} row(s) unavailable)"
+    else:
+        status[STAGNATION_RULE_ID] = "active"
 
-    failure_result = check_repeated_failures(
-        records,
-        cfg.failure_rules,
-    )
+    # Collect per-step evidence from all four rules.
+    fired_at = {}
+    evidence_at = {}
 
-    actions, action_steps, _, _ = extract_actions_and_think_steps(records)
+    def add_alert(step_number: int, rule_id: str, evidence: str) -> None:
+        fired_at.setdefault(step_number, set()).add(rule_id)
+        evidence_at.setdefault(step_number, {}).setdefault(rule_id, []).append(str(evidence))
 
-    # Obtain T20 signals. An unavailable extractor must not stop T10/T19.
-    stagnation_result, stagnation_status = _get_stagnation_result(
-        records,
-        cfg,
-        signals,
-        initial_observation,
-    )
+    # T10 stores one run per repeated-action sequence. An alert is active from
+    # the threshold-reaching occurrence through the end of that run.
+    for run in t10.runs:
+        indexes = tuple(run.step_indexes)
+        threshold_index = max(0, t10.threshold - 1)
+        for position in range(threshold_index, len(indexes)):
+            step_number = indexes[position]
+            count = position + 1
+            add_alert(
+                step_number,
+                "repeated_action",
+                f"{run.action!r} issued {count} times in a row (threshold {t10.threshold}).",
+            )
 
-    # Collect evidence by environment step.
-    firing = {}
+    # T19 emits an alert at each step where one of its two rules fires.
+    for alert in t19.alerts:
+        add_alert(alert.step, alert.rule_id, alert.evidence)
 
-    for step_number, evidence_text in _repeated_action_firings(
-        action_result,
-        cfg.repeated_action.threshold,
-    ).items():
-        firing.setdefault(step_number, {})[
-            REPEATED_ACTION_RULE_ID
-        ] = evidence_text
-
-    for alert in failure_result.alerts:
-        firing.setdefault(alert.step, {})[
-            alert.rule_id
-        ] = f"{alert.rule_id}: {alert.evidence}"
-
+    # T20 emits an alert at every agent row whose stagnation_length reaches K.
     if stagnation_result is not None:
         for alert in stagnation_result.alerts:
-            firing.setdefault(alert.step, {})[
-                STAGNATION_RULE_ID
-            ] = f"{STAGNATION_RULE_ID}: {alert.evidence}"
+            add_alert(alert.step, STAGNATION_RULE_ID, alert.evidence)
 
-    # Include usable action steps and T19 assessment steps.
-    usable_steps = {
-        step_number
-        for action, step_number in zip(actions, action_steps)
-        if action is not None and step_number is not None
-    }
+    valid_records = _valid_agent_step_records(records)
+    record_index_by_step = {}
+    for index, record in enumerate(records):
+        if _is_step_record(record) and _valid_positive_int(record.get("step")):
+            record_index_by_step.setdefault(record["step"], index)
 
-    usable_steps.update(
-        assessment.step
-        for assessment in failure_result.assessments
-    )
-
-    step_risks = []
-
-    for step_number in sorted(usable_steps):
-        fired_here = firing.get(step_number, {})
-
-        fired_rules = tuple(
-            rule_id
-            for rule_id in RULE_IDS
-            if rule_id in fired_here
-        )
-
-        score, group_scores = combine_scores(
-            fired_rules,
-            cfg.weights,
-        )
-
-        step_risks.append(
+    output_steps = []
+    for record in valid_records:
+        step_number = record["step"]
+        fired = tuple(rule_id for rule_id in RULE_IDS if rule_id in fired_at.get(step_number, set()))
+        score, group_scores = combine_scores(fired, cfg.weights)
+        output_steps.append(
             StepRisk(
                 step=step_number,
                 risk_score=score,
-                flag=score >= cfg.flag_threshold,
-                fired_rules=fired_rules,
-                group_scores=group_scores,
+                fired_rules=fired,
                 evidence=tuple(
-                    fired_here[rule_id]
-                    for rule_id in fired_rules
+                    message
+                    for rule_id in RULE_IDS
+                    for message in evidence_at.get(step_number, {}).get(rule_id, ())
                 ),
+                group_scores=group_scores,
+                flag=score >= cfg.flag_threshold,
+                record_index=record_index_by_step.get(step_number),
             )
         )
 
-    # Rule availability/status.
-    status = {
-        rule_id: "active"
-        for rule_id in RULE_IDS[:3]
-    }
-
-    status[STAGNATION_RULE_ID] = stagnation_status
-
-    unavailable_rows = (
-        stagnation_result.unavailable
-        if stagnation_result is not None
-        else ()
-    )
+    output_steps.sort(key=lambda item: item.step)
+    ignored = set(getattr(t10, "ignored_steps", ()))
+    ignored.update(getattr(t19, "ignored_steps", ()))
+    gaps = tuple(getattr(t19, "gaps", ()))
 
     return Layer1Result(
-        steps=tuple(step_risks),
-        flag_threshold=cfg.flag_threshold,
+        steps=tuple(output_steps),
+        config=cfg,
+        skipped=_merge_skipped(getattr(t10, "skipped", ()), getattr(t19, "skipped", ())),
+        ignored_steps=tuple(sorted(ignored)),
+        gaps=gaps,
         rule_status=status,
-        skipped=_merge_skipped(
-            ("repeated_action", action_result.skipped),
-            ("failure_rules", failure_result.skipped),
-        ),
-        ignored_steps=failure_result.ignored_steps,
-        gaps=failure_result.gaps,
-        stagnation_unavailable=tuple(unavailable_rows),
+        stagnation_unavailable=stagnation_unavailable,
     )
 
 
 def evaluate_prefix(
-    path: str | Path,
+    path: Path,
     k: int,
     config: Optional[Layer1Config] = None,
 ) -> Layer1Result:
-    """Evaluate the first k steps using the team's load_prefix function."""
-    prefix = load_prefix(path, k)
+    """Load and evaluate only steps 1..k using the project's trajectory logger."""
+    from tripwire.trajectory.logger import load_prefix
 
+    prefix = load_prefix(path, k)
+    if not isinstance(prefix, Mapping):
+        raise ValueError("load_prefix must return a mapping")
+    steps = prefix.get("steps")
+    if steps is None:
+        raise ValueError("load_prefix result does not contain 'steps'")
     return evaluate(
-        prefix["steps"],
+        steps,
         config=config,
         initial_observation=prefix.get("initial_observation"),
     )
