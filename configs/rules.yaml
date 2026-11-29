@@ -7,6 +7,10 @@
 repeated_action:
   threshold: 3
 
+# T15: Signal extractor window (SIG-04 and SIG-06)
+signal_extractor:
+  window: 5
+
 # T19: Evidence used to identify unsuccessful or rejected actions
 failure_evidence:
   no_effect_observations:
