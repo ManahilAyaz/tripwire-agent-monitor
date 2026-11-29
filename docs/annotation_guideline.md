@@ -11,7 +11,7 @@ We annotate trajectories by hand so that we have a reference to compare Tripwire
 3. Count false alarms, such as flags on episodes that recover and succeed.
 4. Find missing categories and weak rules, so the taxonomy and signals can be improved.
 
-Annotators use only what is observable in the log: `task_input`, `initial_observation`, and for each step `step`, `action`, `observation` and `parse_ok`; plus the raw `outcome`, but only in Pass 2. Annotators do **not** use:
+Annotators use only what is observable in the log: `task_input`, `initial_observation`, and for each step `step`, `action`, `observation` and `parse_ok` and `is_think` (when present); plus the raw `outcome`, but only in Pass 2. Annotators do **not** use:
 
 - `thought` (see section L, decision pending);
 - `retry_count` and `timestamp` (not evidence of agent behaviour);
@@ -117,7 +117,7 @@ Each category has a **floor** (the minimum evidence before an FDFP can exist at 
 | TX-07 | 2 consecutive actions unrelated to `task_input` | ...there is no plausible link to a sub-goal. |
 | TX-08 | 2 steps after an observation that showed what the task needed | ...the agent has moved on without using it and has no visible reason to. |
 
-For consecutive-action patterns (TX-01), steps must have consecutive logged step numbers, and every step in the sequence must have `parse_ok = true`. A step with `parse_ok = false` breaks the sequence. Do not skip a parse-failure step and join the valid actions on either side as if they were consecutive.
+For consecutive-action patterns (TX-01), count only valid agent actions. Think turns (`is_think = true`) and parse failures (`parse_ok = false`) are not agent actions, so they are excluded from the sequence. They neither count towards a repeated-action run nor interrupt it. For example, if the same action occurs at steps 1 and 3, with a think turn or parse failure at step 2, the two valid actions can still form a consecutive-action sequence. Their logged step numbers may have gaps when those gaps are explained by ignored think turns or parse failures. Other missing or unusable records still break the sequence.
 
 ### E.2 Why these are conditions and not counts (independence from the detector)
 
