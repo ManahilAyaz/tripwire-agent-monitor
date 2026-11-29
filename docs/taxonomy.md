@@ -1,19 +1,19 @@
-# Failure Taxonomy v1.1 (T07)
+# Failure Taxonomy v1.2 (T07)
 
 ## 1. Purpose and scope
 
-This taxonomy lists patterns of suspicious or failing behaviour that can be seen in an agent trajectory, mainly in ALFWorld text tasks. It is used by:
+This taxonomy lists patterns of suspicious or failing behaviour that can be observed in an agent trajectory, mainly in ALFWorld text tasks. It is used by:
 
-- the annotation guideline (T09), which assigns these category IDs to steps;
-- the candidate signals (T08), which say how each pattern could be measured;
-- the Layer 1 rules (T10 implements TX-01 only).
+- The annotation guideline (T09), which assigns these category IDs to steps.
+- The candidate signals (T08), which describe how these patterns can be measured.
+- The Layer 1 monitor: T10 implements TX-01, T19 implements TX-03 and TX-04, and T20 provides a rule-based stagnation proxy for TX-06. Integration into the combined T21 monitor is tracked separately.
 
 Scope limits:
 
 - FYP-I is detection and evaluation only. This document does not describe correction, recovery, rollback, steering or replanning (FYP-II).
-- Only externally observable information from the log is used (section 2.3). Hidden states are never used. Whether the logged `thought` text may be used is **not decided** (section 2.5).
-- The taxonomy is a first version built from reasoning about ALFWorld-style trajectories. It has not been checked against real trajectories yet. All examples are illustrative and made up, not real runs. Real ALFWorld wording (for example how "You arrive at ..." is phrased, or which no-effect messages exist) must be checked on pilot data.
-- The category IDs TX-01 to TX-08 and TX-99 are unchanged from v1.
+- Only externally observable information from the trajectory log is used. Hidden model states and the `thought` field are not used for monitoring or annotation.
+- The taxonomy was initially based on ALFWorld-style trajectories and has been refined using pilot data. Examples are illustrative unless explicitly identified as pilot observations.
+- The category IDs TX-01 to TX-08 and TX-99 are unchanged.
 
 ## 2. Terms and conventions
 
@@ -38,188 +38,212 @@ Suspicious behaviour and episode failure are separate things:
 
 A pattern is evidence that something may go wrong. It never proves the episode will fail. A single unusual action must not be called a failure.
 
-### 2.2 Action normalization (one definition for all documents and code)
+### 2.2 Action normalization
 
-To compare two actions, `norm(a)` is used everywhere (taxonomy, signals, rules, annotation):
+To compare two actions, `norm(a)` is used consistently across the taxonomy, signals, rules and annotation:
 
-1. trim leading and trailing whitespace;
-2. collapse every run of whitespace into one space;
-3. convert to lowercase.
+1. Trim leading and trailing whitespace.
+2. Collapse every run of whitespace into one space.
+3. Convert to lowercase.
 
-Example: `"  Go to  Cabinet 1 "` becomes `"go to cabinet 1"`. Arguments are never removed, so `go to cabinet 1` and `go to cabinet 2` stay different actions. The code is `normalize_action()` in `SRS/Tripwire/monitors/rules.py`. Normalization is for comparison only; the log keeps the action exactly as sent.
+Example: `"  Go to  Cabinet 1 "` becomes `"go to cabinet 1"`.
 
-### 2.3 Schema v1.0 fields this taxonomy relies on
+Arguments are never removed, so `go to cabinet 1` and `go to cabinet 2` remain different actions. The implementation is `normalize_action()` in `src/tripwire/monitors/rules.py`. Normalization is for comparison only; the log keeps the action exactly as sent.
 
-Source of truth: `Trajectory log schema (JSONL), v1.0`. Step numbers are **1-indexed**. One JSONL file per episode; the `episode_summary` line is always last, and a file without it is unfinished.
+### 2.3 Trajectory log fields
+
+The taxonomy uses the team's current trajectory log schema (v1.5). Step numbers are 1-indexed. Each episode contains step records and an episode summary.
 
 | Field | Where | Used here |
 |---|---|---|
-| `step`, `action`, `observation` | step line | Yes (all categories) |
-| `parse_ok` | step line | Yes (section 2.4) |
-| `retry_count` | step line | No. It counts API retries for the LLM call. It is not an agent action and is never evidence of repetition. |
-| `timestamp` | step line | No |
-| `thought` | step line | Not used until the team/supervisor decide (section 2.5) |
-| `task_input`, `initial_observation` | summary line | Yes for TX-07, TX-08 (through `load_prefix`, see below) |
-| `outcome` | summary line | Annotation and evaluation only. Never given to a monitor. |
-| `max_steps`, `num_steps`, `model`, timestamps | summary line | Not used by categories |
+| `step`, `action`, `observation` | Step record | Yes, for action- and observation-based patterns |
+| `parse_ok` | Step record | Yes, to identify valid agent actions |
+| `is_think` | Step record | Yes, to identify think turns |
+| `admissible_actions` | Step record | Yes, for TX-04 evidence |
+| `mapping` | Step record | Yes, for TX-04 evidence |
+| `retry_count` | Step record | No. It counts API retries for the LLM call, not agent actions. |
+| `timestamp` | Step record | No |
+| `thought` | Step record | No |
+| `task_input`, `initial_observation` | Episode summary | Context for TX-07 and TX-08 |
+| `outcome` | Episode summary | Annotation and evaluation only. Never used by the monitor. |
+| `max_steps`, `num_steps`, `model`, timestamps | Episode summary | Not used by the categories |
 
-Monitors only receive a prefix (`task_input`, `initial_observation`, steps 1..k) from the team's `load_prefix(path, k)` (T12). Nothing in this taxonomy may need `outcome` or steps after k to *detect* a pattern. `outcome` is used only afterwards, to decide whether a pattern was failure-related.
+The monitor evaluates only the supplied trajectory prefix. It must not use future steps or the final episode outcome to detect a pattern. The outcome is used afterwards for evaluation and to determine whether an observed pattern was failure-related.
 
-Not in schema v1.0 (so unavailable): tool name, tool arguments, tool result or error status, an "action was valid" flag, and any GRAPHECTORY feature (for example `cycle_length`).
+The `admissible_actions` and `mapping` fields provide additional evidence for distinguishing rejected actions from actions that simply produce no visible effect. Their presence does not mean every no-effect action is invalid.
 
-### 2.4 Parse failures versus rejected or unsuccessful actions
+### 2.4 Parse failures, think turns and unsuccessful actions
 
-These three situations look alike in a quick read but are different and must not be mixed up.
+These situations must be kept separate.
 
-| Situation | Evidence in the log | What really happened | Taxonomy treatment |
+| Situation | Evidence in the log | What happened | Taxonomy treatment |
 |---|---|---|---|
-| **Parse failure** | `parse_ok = false` | The model reply had no valid `Action:`. The logger sent `look` instead. The logged `action` is the logger's substitution, not the agent's choice. `observation` is the environment's reply to that `look`. | Not an agent action. It never counts as evidence for TX-01, TX-03, TX-04 or TX-05, and the substituted `look` must not be treated as a repeated `look`. It is a data-quality event. The annotation guideline records it as TX-99 with note `parse_failure` so that its frequency can be measured. |
-| **Environment-rejected or no-effect action** | `parse_ok = true` and the observation indicates that the action had no effect or was rejected | The agent produced a well-formed command, but the observation alone may not establish whether the action was invalid, impossible, or simply unhelpful. | TX-04 only when the available context clearly supports an invalid or impossible action. Repeated unsuccessful attempts may support TX-03. |
-| **Valid but unhelpful action** | `parse_ok = true` and a normal observation | The environment executed it, but it did not move the task forward (for example a useless `look`). | No category for a single step. A stretch of them may form TX-01, TX-05 or TX-06. |
+| Parse failure | `parse_ok = false` | The model reply did not contain a valid action. The logger sent the substituted `look` action. The logged action is not the agent's actual choice. | Excluded from behavioural action and observation evidence. It is a data-quality event, not an agent action. |
+| Think turn | `is_think = true` | The ReAct think turn was not sent to ALFWorld. | Not an environment action. Ignored by action-based rules and does not interrupt a repeated-action run. |
+| Environment-rejected or no-effect action | `parse_ok = true` and a no-effect observation | The agent produced a well-formed command, but the observation may not establish whether the action was invalid or simply unsuccessful. | May support TX-03. Supports TX-04 only when the additional rejection evidence is present. |
+| Valid but unhelpful action | `parse_ok = true` and a normal observation | The environment processed the action, but it did not move the task forward. | A single occurrence is not a failure. A longer pattern may support TX-01, TX-05 or TX-06. |
+
+**Think turns and repeated actions:** Think turns are ignored when identifying consecutive agent actions. They neither break nor extend a repeated-action run. Their step numbers are bridged when the surrounding valid agent actions are consecutive in the filtered action sequence.
+
+**Parse failures and repeated actions:** Parse failures are also ignored by T10. The logger's substituted `look` must never be counted as an action deliberately selected by the agent. A parse failure does not extend or interrupt a repeated-action run.
+
+Malformed records that cannot be reliably interpreted must not be treated as valid agent actions.
 
 Two cautions:
 
-- `parse_ok = true` only says the reply contained an `Action:` line. It does **not** say ALFWorld accepted the action. Acceptance can only be judged from the observation text.
-- By default, observations that follow a substituted `look` (`parse_ok = false`) are excluded from observation-based signals and patterns (TX-05 and TX-06). This is a conservative convention because the agent did not choose the substituted action. The convention requires team confirmation (open point 5).
+- `parse_ok = true` confirms that an action was parsed. It does not prove that ALFWorld accepted or successfully executed it.
+- Observations returned after substituted actions are excluded from observation-based behavioural evidence because the agent did not choose those actions.
+
+The annotation guideline records parse failures under TX-99 with the note `parse_failure` so their frequency can be tracked separately. They must not automatically count as behavioural failure evidence.
 
 ### 2.5 Thoughts (`thought`)
 
-- Schema v1.0 logs the agent's reasoning text per step as `thought`. The schema decision says it is observable because it is the agent's own output.
-- **Whether `thought` may be used for monitoring and for human annotation is a team/supervisor decision that has not been made.** Until it is made, nothing in T07 to T10 reads `thought`, and annotators do not read it (see the annotation guideline).
-- Repeated reasoning is **not** a category here. In Manahil's GRAPHECTORY design, thoughts are stored on graph nodes (not as separate nodes), LivePlan adds thought nodes to detect repeated reasoning, and LANGUTORY (T06) covers text analysis. Adding a thought-repetition category or signal here would duplicate that work.
+- The trajectory log may contain the agent's reasoning text in the `thought` field.
+- The taxonomy and current monitoring rules do not use `thought` for failure detection or annotation.
+- Repeated reasoning is not a category here. Manahil's GRAPHECTORY design stores thoughts on graph nodes, while LivePlan and LANGUTORY cover related reasoning and text-analysis work. Adding a separate thought-repetition category here could duplicate that work.
 
 ## 3. Overview
 
 | ID | Name | Main evidence | Detection approach | Layer (planned) |
 |---|---|---|---|---|
-| TX-01 | Consecutive Action Repetition | Same action in neighbouring steps | Rule-based | 1 (T10, implemented, provisional) |
-| TX-02 | Cyclic Action Loop | A short block of actions repeats | GRAPHECTORY `cycle_length` feature plus rule threshold (pending feature contract) | 1 (later) |
-| TX-03 | Repeated Unsuccessful Action | Same action fails again and again | Rule-based, manual | 1 (later) |
-| TX-04 | Invalid or Impossible Action | Environment rejects or ignores the action | Rule-based, manual | 1 (later) |
-| TX-05 | Repeated Observation Without State Change | Identical observations over several steps | Rule-based | 1 (later) |
-| TX-06 | Stagnation (Lack of Progress) | No new information or state change over a window | Rule-based proxy, semantic, manual | 1 proxy, 2 |
+| TX-01 | Consecutive Action Repetition | Same normalized action repeated in consecutive agent-action positions | Rule-based (T10) | 1 (implemented, provisional) |
+| TX-02 | Cyclic Action Loop | A short sequence of actions repeats | GRAPHECTORY `cycle_length` plus a rule threshold | 1 (feature available; dedicated rule pending) |
+| TX-03 | Repeated Unsuccessful Action | Same action repeatedly produces no effect | Rule-based (T19-A) | 1 (implemented, provisional) |
+| TX-04 | Invalid or Impossible Action | No-effect reply combined with evidence that the action was rejected | Rule-based (T19-B) | 1 (implemented, provisional) |
+| TX-05 | Repeated Observation Without State Change | Identical observations over consecutive agent actions | Rule-based | 1 (later) |
+| TX-06 | Stagnation (Lack of Progress) | Little or no observable progress over a window | Rule-based proxy (T20) | 1 (proxy implemented, provisional; T21 integration tracked separately) |
 | TX-07 | Goal or Instruction Drift | Actions pursue something other than the task | Semantic, manual | 2 |
 | TX-08 | Disregarded Observation | Useful information in an observation is ignored | Semantic, manual | 2 |
-| TX-99 | Other / Unclassified | Does not fit above | Manual | none |
+| TX-99 | Other / Unclassified | Suspicious behaviour that does not fit the categories above | Manual | None |
 
-TX-99 exists so annotators do not force a bad fit. Frequent TX-99 use means the taxonomy needs a new category.
+TX-99 exists so annotators do not force a bad fit. Frequent TX-99 use means the taxonomy may need a new category.
 
 ## 4. Categories
 
-Notation: step t has action a_t and the observation o_t returned after it. Examples use ALFWorld-style text and are made up for illustration. Unless stated, `parse_ok` is true in every example.
+Notation: step t has action `a_t` and the observation `o_t` returned after it. Examples use ALFWorld-style text and are illustrative, not real runs. Unless stated otherwise, `parse_ok` is true.
 
 ### TX-01 Consecutive Action Repetition
 
 | Field | Content |
 |---|---|
-| Definition | The same action is issued by the agent in neighbouring steps. |
-| Observable evidence | `norm(a_t)` equal at steps t, t+1, ..., t+k-1 with k >= 2, all with `parse_ok = true` and consecutive step numbers. |
-| Illustrative example | Steps 7, 8, 9: `look`, `look`, `look`. Observation each time: "You are in the middle of a room." |
-| Not an example | Steps 7, 8, 9 are `look` but `parse_ok = false` at step 8: the logger substituted that `look`, so the agent did not repeat anything. |
-| Detection approach | Rule-based (T10). Flag when a run reaches a configurable number of total occurrences (provisional default 3, see `configs/rules.yaml`). |
-| Limitations and false positives | A repeat of two can be harmless (the agent double-checks). A repeat can be legitimate when the environment changed in between, though with ALFWorld text actions this is rare. Different arguments are different actions. API retries do not create extra steps in schema v1.0 (one record per step, retries only in `retry_count`), so they cannot create a false run. Parse-failure substitutions could, which is why they are excluded. |
+| Definition | The same normalized action is issued repeatedly by the agent in consecutive agent-action positions. |
+| Observable evidence | `norm(a)` is equal across at least two valid agent actions in sequence. Ignored think turns and parse failures do not break the run. |
+| Illustrative example | Steps 7, 8, 9: `look`, `look`, `look`. |
+| Not an example | The logger records `look` at a step with `parse_ok = false`. That substituted action is not evidence that the agent repeated `look`. |
+| Detection approach | Rule-based (T10). Flag when a run reaches a configurable number of total occurrences. The provisional default threshold is 3, as defined in `configs/rules.yaml`. |
+| Limitations and false positives | A repeat of two can be harmless (the agent double-checks). A repeat can be legitimate when the environment changes between actions. Different arguments are different actions. API retries do not create extra agent actions because they are recorded in `retry_count`. |
 
 ### TX-02 Cyclic Action Loop
 
 | Field | Content |
 |---|---|
-| Definition | A short block of two or more different actions is repeated back to back, so the agent goes round in a circle. |
-| Observable evidence | Action sequence such as A, B, A, B, A, B, with observations also repeating. |
-| Illustrative example | `open drawer 1`, `close drawer 1`, `open drawer 1`, `close drawer 1`, `open drawer 1`, `close drawer 1`, each time showing the same drawer contents. |
-| Detection approach | Not implemented in FYP-I Week 1. GRAPHECTORY does not do full graph-wide cycle detection; it supplies a per-step `cycle_length` value. The rule monitor will decide when that value reaches an alert threshold. The exact format of `cycle_length` is **not yet confirmed** and it is **not** part of the raw JSONL schema. |
-| Limitations and false positives | Searching many receptacles can look like "go to, open, close" repeated, but the arguments differ, so full action strings must be compared. A cycle with changing observations (for example the agent moves objects around) may be legitimate. |
+| Definition | A short block of two or more different actions is repeated, potentially indicating that the agent is going round in a loop. |
+| Observable evidence | An action sequence such as A, B, A, B, A, B, potentially accompanied by repeated observations. |
+| Illustrative example | `open drawer 1`, `close drawer 1`, `open drawer 1`, `close drawer 1`, with the same drawer contents appearing after each cycle. |
+| Detection approach | T15's GRAPHECTORY extractor provides `cycle_length`, representing the number of agent actions since the same action was last performed. A value of `None` means the action has not appeared before; 1 represents an immediate repeat; 2 represents a sequence such as A, B, A. A dedicated TX-02 alert rule is not currently implemented. |
+| Limitations and false positives | Repeated action sequences may be part of legitimate exploration. Different action arguments must remain distinct. A cycle-length value indicates action recurrence but does not by itself prove that the agent is failing. |
 
 ### TX-03 Repeated Unsuccessful Action
 
 | Field | Content |
 |---|---|
-| Definition | The same action is tried again after it already had no effect or returned an error, with nothing changed in between. |
-| Observable evidence | The same `norm(action)` at several steps (not necessarily neighbouring), each followed by a no-effect or error observation, and no state-changing action between the attempts. |
-| Illustrative example | `take mug 1 from countertop 1` at steps 12, 14 and 16, each followed by "Nothing happens.", with `look` at steps 13 and 15. |
-| Detection approach | Rule-based: match observations against a list of no-effect messages, then count per action. Manual check for "nothing changed in between". |
-| Limitations and false positives | The first failure is normal. A retry can be reasonable if the agent did something that could change the outcome in between (for example opened a container first). "Nothing happens." is a general ALFWorld no-effect reply, so the message list must be checked against real observations before use. Steps with `parse_ok = false` are not attempts. |
+| Definition | The agent repeatedly attempts the same action, and those attempts produce no effect. |
+| Observable evidence | The same normalized action is associated with multiple no-effect or unsuccessful attempts. The attempts do not need to be adjacent. |
+| Illustrative example | The agent attempts `take mug 1 from countertop 1` multiple times, and each attempt receives a no-effect observation such as `"Nothing happens."`. |
+| Detection approach | T19-A counts unsuccessful attempts per normalized action. The provisional threshold is 3 occurrences. The rule independently evaluates the trajectory records using the configured no-effect evidence. |
+| Limitations and false positives | A first unsuccessful attempt is normal. An action may become successful after the environment changes. Repeated no-effect messages do not automatically establish that the action was invalid. Parse failures and think turns are not agent attempts. |
 
 ### TX-04 Invalid or Impossible Action
 
 | Field | Content |
 |---|---|
-| Definition | A well-formed action the environment cannot carry out: a nonexistent object, or a precondition that is not met. |
-| Observable evidence | `parse_ok = true`, with an observation and available task context that provide sufficient evidence that the environment rejected the action as invalid or impossible. A generic no-effect message alone is not sufficient. |
-| Illustrative example | `put mug 1 in/on coffeemachine 1` while the agent is not holding the mug. Observation: "Nothing happens." In this illustrative example, the preceding task context and observations establish that the agent has not picked up the mug. The no-effect observation alone would not be sufficient evidence for TX-04. |
-| Limitations and false positives | One invalid action is common and often harmless. A no-effect reply does not always mean the action was invalid (it can be valid but not useful). Schema v1.0 has no validity flag, so the observation text is the only evidence. `parse_ok = false` is a different thing (section 2.4). Tool-call errors cannot be detected because schema v1.0 has no tool fields, and ALFWorld actions are text commands, not tool calls. |
+| Definition | A well-formed action that the environment cannot carry out because it is invalid or its required conditions are not met. |
+| Observable evidence | T19 uses a combination of evidence: the observation matches the configured no-effect message, the action is absent from a non-empty `admissible_actions` list, and `mapping` is absent or `none`. A no-effect message by itself is insufficient. |
+| Illustrative example | The agent sends an action that is not included in the available `admissible_actions`, receives `"Nothing happens."`, and the record has `mapping` set to `none`. |
+| Detection approach | T19-B detects bursts of rejected actions within a rolling window of 5 environment actions. The provisional threshold is 3 rejected actions. |
+| Limitations and false positives | One invalid action is common and often harmless. A no-effect reply does not always mean an action was invalid. If `admissible_actions` is missing or empty, the rule does not treat the no-effect message alone as sufficient rejection evidence. Parse failures are a separate data-quality event, not invalid agent actions. |
 
 ### TX-05 Repeated Observation Without State Change
 
 | Field | Content |
 |---|---|
-| Definition | The environment returns the same normalized observation at consecutive agent steps, potentially indicating that the environment state has not meaningfully changed. |
-| Observable evidence | Identical observation text after normalization at consecutive logged steps, with `parse_ok = true` at every step in the sequence. The actions may differ. A repeated observation is a candidate signal of no state change, but must be interpreted in context. |
-| Illustrative example | Steps 20 to 23: `put mug 1 in/on coffeemachine 1`, `use coffeemachine 1`, `heat mug 1 with microwave 1`, `put mug 1 in/on coffeemachine 1`. The observation is "Nothing happens." every time. The actions differ, the observation does not, and nothing changes. |
-| Correction note (v1.1) | v1 used `look`, `inventory`, `look`, `inventory`. That was wrong: `look` and `inventory` return *different* texts, so neighbouring observations alternate and are never identical. That sequence is an A-B-A-B alternation (TX-02 territory), not TX-05 under this definition. A window-based variant ("the same observation keeps coming back within a window") is a possible signal (SIG-03, window form) but is not the definition of TX-05. |
-| Detection approach | Rule-based (exact match of normalized observation text). |
-| Limitations and false positives | Some actions legitimately give the same answer (`inventory` when nothing changed). If observations are truncated in the log, matches can be wrong. Exact string match misses repeats that differ in a small detail. Observations from steps with `parse_ok = false` are excluded from TX-05 comparisons. Such steps also break an otherwise consecutive observation sequence (section 2.4). |
+| Definition | The environment returns the same normalized observation at consecutive agent-action positions, potentially indicating that the environment state has not meaningfully changed. |
+| Observable evidence | Identical observation text after normalization across consecutive valid agent actions. The actions may differ. A repeated observation is a candidate signal of no state change, but must be interpreted in context. |
+| Illustrative example | The agent performs several different actions, but each produces the same observation: `"Nothing happens."`. |
+| Correction note (v1.1) | An alternating `look`, `inventory`, `look`, `inventory` sequence does not meet this definition because the observations differ. It is an A-B-A-B alternation, which is closer to TX-02 than TX-05. |
+| Detection approach | Rule-based comparison of normalized observation text. A dedicated TX-05 rule is not currently implemented. |
+| Limitations and false positives | Some actions legitimately produce the same answer, such as `inventory` when nothing has changed. Exact matching can miss observations that differ in small details. Observations following parse-failure substitutions are excluded from behavioural observation evidence. |
 
 ### TX-06 Stagnation (Lack of Progress)
 
 | Field | Content |
 |---|---|
-| Definition | Over a stretch of steps, the agent gains no new information and changes nothing relevant to the task. |
-| Observable evidence | No new observation text, no new location, no change in what is carried, over a window of steps. |
-| Illustrative example | Ten steps of moving between two already visited places and examining the same objects, with no new object seen and nothing picked up. |
-| Detection approach | Rule-based proxy (novelty of observations), semantic check for real progress, manual annotation. |
-| Limitations and false positives | Progress is hard to define. Early search can look like "no progress" and is still fine. A novelty proxy can be fooled by observations that change in trivial ways. |
+| Definition | Over a stretch of agent actions, the agent gains little or no new information and makes no observable progress towards the task. |
+| Observable evidence | A lack of new information or meaningful change over a window of agent actions. This may be reflected by repeated observations, low action diversity or a growing stagnation length. |
+| Illustrative example | The agent repeatedly moves between two already visited locations and examines familiar objects, without discovering anything new or completing a useful sub-goal. |
+| Detection approach | T20 provides a rule-based stagnation proxy using trajectory signals, including SIG-07 (`stagnation_length`) and SIG-06 (`action_diversity_window`). The proxy is provisional. Its integration into the combined T21 monitor is tracked separately. |
+| Limitations and false positives | Progress is difficult to define from text alone. Early exploration can look like stagnation and still be useful. A novelty-based proxy can be affected by small changes in observation wording that do not represent meaningful progress. |
 
 ### TX-07 Goal or Instruction Drift
 
 | Field | Content |
 |---|---|
 | Definition | The agent starts working on something that does not serve the task instruction. |
-| Observable evidence | Several consecutive actions aimed at objects or receptacles unrelated to the task input, with no plausible link to a sub-goal. |
-| Illustrative example | Task: "put a mug in the coffee machine". The agent takes a knife and a fork and carries them to the dining table. |
-| Detection approach | Semantic (Layer 2) and manual. Needs `task_input`. |
-| Limitations and false positives | Sub-goals look off-topic at first (go to the sink to clean the mug before placing it). Short exploration is normal. `task_input` is stored only in the `episode_summary` line, which does not exist for an unfinished episode. It is available through `load_prefix` when replaying a finished episode, but a monitor reading a still-growing file would not have it (see candidate signals, section 5, and open point 4). |
+| Observable evidence | Several actions are aimed at objects or receptacles unrelated to the task input, with no plausible connection to a sub-goal. |
+| Illustrative example | Task: `"put a mug in the coffee machine"`. The agent takes a knife and a fork and carries them to the dining table. |
+| Detection approach | Semantic (Layer 2) and manual. Requires `task_input`. |
+| Limitations and false positives | Sub-goals can look unrelated at first. For example, going to the sink to clean a mug may be necessary before placing it in the coffee machine. Short exploration is normal. The monitor needs access to `task_input` through the supplied trajectory context. |
 
 ### TX-08 Disregarded Observation
 
 | Field | Content |
 |---|---|
-| Definition | An observation contains information the agent needs, but the following actions behave as if it was not there. |
-| Observable evidence | An observation shows the target object or the next needed condition, and the agent keeps searching or acting elsewhere for several steps. |
-| Illustrative example | Observation at step 5: "On the countertop 1, you see a mug 1." The task asks for a mug. Steps 6 to 10: the agent visits other receptacles and never takes the mug. |
-| Detection approach | Semantic (Layer 2) and manual. |
-| Limitations and false positives | The seen object may not be the right one (a different mug, or one that is already used). Observations can be long or truncated. This needs real understanding of the task, so a rule cannot do it reliably. Same `task_input` availability issue as TX-07. |
+| Definition | An observation contains information the agent needs, but the following actions behave as if that information was not noticed or used. |
+| Observable evidence | An observation shows the target object or a needed condition, but the agent continues searching or acting elsewhere for several steps without a clear reason. |
+| Illustrative example | Observation at step 5: `"On the countertop 1, you see a mug 1."` The task asks for a mug. The agent then visits other receptacles and never attempts to take the visible mug. |
+| Detection approach | Semantic (Layer 2) and manual. Requires task and observation context. |
+| Limitations and false positives | The visible object may not be the correct one, or it may already be used. Observations can be long, and understanding whether information was disregarded requires task context. A rule cannot reliably identify this behaviour on its own. |
 
 ### TX-99 Other / Unclassified
 
-Used only by annotators for suspicious or failing behaviour that matches no category. Each use needs a note. Repeated use of the same kind of note is a reason to add a category in the next version. Parse failures (section 2.4) are recorded here with note `parse_failure` until the team decides whether they deserve their own category.
+Used by annotators for suspicious or failing behaviour that does not fit any existing category. Each use needs a note explaining the behaviour.
+
+Parse failures are recorded here with the note `parse_failure` so their frequency can be measured separately. They must not be treated as behavioural failure evidence.
+
+Repeated use of the same kind of note is a reason to review whether a new category is needed.
 
 ## 5. How categories overlap
 
-Several categories can describe the same steps. One pattern often has a main category and secondary ones:
+Several categories can describe the same steps. One pattern may have a main category and secondary categories:
 
-- Repeating a no-effect action three times in a row matches TX-01, TX-03 and possibly TX-04. The main category is the one that best explains why the behaviour is a problem (usually TX-03). The annotation guideline gives the precedence rules.
-- TX-05 and TX-06 may overlap with TX-01 and TX-02 when repeated actions or cycles also produce repeated observations or little new information. However, each category must be supported by its own observable evidence.
+- Repeating a no-effect action three times in a row may match TX-01 and TX-03. It may also match TX-04 if the evidence establishes that the action was rejected. The main category should best explain the behaviour. The annotation guideline defines the precedence rules.
+- TX-05 and TX-06 may overlap with TX-01 and TX-02 when repeated actions or cycles also produce repeated observations or little new information. Each category must still be supported by its own evidence.
 - TX-06 is a broad label. Use a more specific category when one fits.
+- TX-03 and TX-04 are related but not identical. An unsuccessful action is not necessarily an invalid action. TX-04 requires the additional rejection evidence described in its definition.
 
 ## 6. Mapping to signals
 
 | Category | Signals in `docs/candidate_signals.md` |
 |---|---|
 | TX-01 | SIG-01, SIG-06 |
-| TX-02 | SIG-02 (conditional on GRAPHECTORY), SIG-06 |
+| TX-02 | SIG-02, SIG-06 |
 | TX-03 | SIG-04, SIG-05 |
-| TX-04 | SIG-04 (candidate evidence only; a no-effect message does not independently establish invalidity) |
+| TX-04 | SIG-04 (candidate evidence only; a no-effect message alone does not establish invalidity) |
 | TX-05 | SIG-03 |
-| TX-06 | SIG-07, SIG-06, SIG-11 |
+| TX-06 | SIG-07, SIG-06 |
 | TX-07 | SIG-08 |
 | TX-08 | SIG-10 |
 
+The signal mapping describes possible or available evidence for each category. It does not mean every mapped signal is already consumed by the combined T21 monitor.
+
 ## 7. Open points for team review
 
-1. The "no-effect" message list for ALFWorld has to be confirmed on real pilot observations (including the real wording of normal replies).
-2. TX-02 to TX-08 evidence bars (in the annotation guideline) are provisional and need a pilot annotation round.
-3. Whether to add categories after seeing real failures (for example wrong object choice, giving up early, or repeated parse failures). None are added now because there is no real data yet.
-4. How `task_input` reaches a monitor on a run that is still in progress (it is only in the summary line). Question for the T12 loader owners.
-5. Convention for `parse_ok = false` steps: exclude them from action-based and observation-based behavioural patterns, as described in this document. The team must decide whether parse failures should be recorded as a separate data-quality event or retained under TX-99 with note `parse_failure`. They must not automatically count as behavioural failure evidence.
-6. Whether the `thought` field may be used by monitors and by annotators (supervisor/team decision).
-7. The GRAPHECTORY `cycle_length` contract (needed before TX-02 can be implemented).
+1. The pilot corpus contains the no-effect observation `"Nothing happens."`. T19 uses this exact message as evidence, but it must only be treated as rejection when the additional conditions for TX-04 are satisfied.
+2. TX-02 has an available `cycle_length` feature, but a dedicated detection rule and alert threshold still need to be implemented and evaluated.
+3. TX-03 and TX-04 thresholds are provisional and need evaluation on a larger dataset.
+4. TX-05 still needs a dedicated detection rule and evaluation.
+5. TX-06's standalone stagnation proxy and its integration into the combined T21 monitor must be evaluated separately.
+6. Evidence requirements for TX-02 to TX-08 should be checked through pilot annotation and agreement between annotators.
+7. The availability of `task_input` during live monitoring depends on how episode context is supplied by the trajectory loader.
+8. The team should confirm whether parse failures should remain under TX-99 with the note `parse_failure` or be tracked as a separate data-quality event. They must not automatically count as behavioural failure evidence.
+9. The taxonomy should be revised if pilot annotations reveal recurring suspicious patterns that do not fit the existing categories.
