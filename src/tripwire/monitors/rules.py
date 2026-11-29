@@ -27,12 +27,27 @@ What ends (interrupts) a run
 ----------------------------
 * a different action;
 * a step that is not usable: missing/blank/non-string action, missing or
-  invalid step number, a record of the wrong type, or ``parse_ok`` not true
-  (when ``parse_ok`` is false the logger substituted ``look``; that action was
-  not chosen by the agent, so it must neither extend nor start a run);
+  invalid step number, a record of the wrong type, or missing/invalid
+  parse_ok. A parse_ok=false step is ignored because its action was not
+  chosen by the agent; it does not interrupt a run.
 * a gap in the step numbers (e.g. step 3 followed by step 5). A run only
-  continues when the next step number is exactly previous + 1.
+  continues when the next step number is exactly previous + 1, unless every
+  missing number is a think turn (see below).
 Unusable records are listed in ``result.skipped`` with a reason.
+
+Think turns (schema v1.2+)
+--------------------------
+A record with ``is_think = true`` is a ReAct "think: ..." turn. It was never
+sent to the environment (``action`` is ``""``), so it is not an environment
+action. It is IGNORED: it does not interrupt a run, does not extend a run and
+is not listed in ``skipped``. Its step number is still bridged, so
+``go to desk 1`` (step 3), think (step 4), ``go to desk 1`` (step 5) counts as two
+consecutive environment actions. Ignored step numbers are reported in
+``result.ignored_steps``. Records without ``is_think`` are treated as normal
+steps (older logs). A non-boolean ``is_think`` makes the record unusable.
+Parse failures (parse_ok = false) are also ignored. Their valid step numbers
+are bridged in the same way as think turns, so they do not interrupt a run.
+They are not listed in skipped.
 
 Schema v1.0 handling (docs/trajectory log schema, agreed by the team)
 ---------------------------------------------------------------------
@@ -43,6 +58,7 @@ Schema v1.0 handling (docs/trajectory log schema, agreed by the team)
 * ``step`` is 1-indexed and is used exactly as logged.
 * ``retry_count`` is an API retry counter. It is ignored: one record is one
   agent action, however many retries the LLM call needed.
+* ``is_think`` is read only to ignore think turns (see above).
 * ``thought``, ``observation``, ``timestamp`` are not used by this rule.
   (Whether ``thought`` may be used at all is a pending team/supervisor
   decision; see docs/candidate_signals.md.)
@@ -67,8 +83,8 @@ Structure (kept separate on purpose)
 
 Example
 -------
-    from Tripwire.monitors.rules import check_repeated_actions
-    result = check_repeated_actions(prefix_records)   # records from load_prefix
+    from tripwire.monitors.rules import check_repeated_actions
+    result = check_repeated_actions(prefix["steps"])   # prefix = load_prefix(path, k)
     if result.flagged:
         print(result.first_alert_step, result.evidence)
 """
@@ -92,7 +108,7 @@ MIN_THRESHOLD = 2
 STEP_TYPE = "step"
 SUMMARY_TYPE = "episode_summary"
 
-# rules.py lives in <repo>/srs/Tripwire/monitors/, so the repo root is parents[3].
+# rules.py lives in <repo>/src/tripwire/monitors/, so the repo root is parents[3].
 DEFAULT_CONFIG_PATH = Path(__file__).resolve().parents[3] / "configs" / "rules.yaml"
 
 
@@ -183,6 +199,7 @@ class RepeatedActionResult:
     rule_id: str = RULE_ID
     taxonomy_id: str = TAXONOMY_ID
     signal_id: str = SIGNAL_ID
+    ignored_steps: tuple = ()  # step numbers of ignored think turns and parse failures
 
     @property
     def first_alert_step(self) -> Optional[int]:
@@ -209,6 +226,7 @@ class RepeatedActionResult:
             "first_alert_step": self.first_alert_step,
             "max_run_length": self.max_run_length,
             "num_steps": self.num_steps,
+            "ignored_steps": list(self.ignored_steps),
             "runs": [
                 {
                     "action": r.action,
@@ -245,11 +263,13 @@ def _is_valid_step(step: Any) -> bool:
     return isinstance(step, int) and not isinstance(step, bool) and step >= 1
 
 
-def _group_consecutive(actions: Sequence, steps: Sequence) -> list:
+def _group_consecutive(actions: Sequence, steps: Sequence, ignored_steps: frozenset = frozenset()) -> list:
     """Split the trajectory into runs of equal normalized actions.
 
     Returns a list of (normalized_action, [step numbers]). Unusable items
     (bad action or bad step) and gaps in step numbering end the current run.
+    A gap does not end a run when every missing step number is in
+    ``ignored_steps`` (think turns and parse failures).
     """
     groups: list = []
     current_key: Optional[str] = None
@@ -264,7 +284,10 @@ def _group_consecutive(actions: Sequence, steps: Sequence) -> list:
             continue
 
         continues_run = (
-            bool(current_steps) and key == current_key and step == current_steps[-1] + 1
+            bool(current_steps)
+            and key == current_key
+            and step > current_steps[-1]
+            and all(s in ignored_steps for s in range(current_steps[-1] + 1, step))
         )
         if continues_run:
             current_steps.append(step)
@@ -282,6 +305,7 @@ def detect_repeated_actions(
     actions: Iterable,
     threshold: int = DEFAULT_THRESHOLD,
     step_indexes: Optional[Sequence] = None,
+    ignored_steps: Iterable = (),
 ) -> RepeatedActionResult:
     """Find runs of identical consecutive actions in an ordered list.
 
@@ -291,8 +315,12 @@ def detect_repeated_actions(
     step_indexes : step number of each action (1-indexed integers). If omitted
                    the steps are 1, 2, 3, ... An item that is not a positive
                    integer is unusable; a gap in the numbers ends a run.
+    ignored_steps: step numbers that are not environment actions
+                (think turns and parse failures).
+                   They are bridged: they never end a run.
     """
     _validate_threshold(threshold)
+    ignored = frozenset(s for s in ignored_steps if _is_valid_step(s))
     if actions is None or isinstance(actions, (str, bytes)):
         raise TypeError("actions must be a sequence of action strings")
     action_list = list(actions)
@@ -307,7 +335,7 @@ def detect_repeated_actions(
                 f"step_indexes has {len(steps)} items but actions has {count}; they must match"
             )
 
-    groups = _group_consecutive(action_list, steps)
+    groups = _group_consecutive(action_list, steps, ignored)
     max_run = max((len(run_steps) for _, run_steps in groups), default=0)
 
     runs = []
@@ -336,6 +364,7 @@ def detect_repeated_actions(
         max_run_length=max_run,
         num_steps=count,
         evidence=tuple(evidence),
+        ignored_steps=tuple(sorted(ignored)),
     )
 
 
@@ -357,6 +386,11 @@ def _read_record(record: Any) -> tuple:
     if step is None:
         return None, None, "'step' is missing or not a positive integer"
 
+    if "is_think" in record and not isinstance(record["is_think"], bool):
+        return None, step, "'is_think' is not a boolean"
+    if record.get("is_think") is True:  # think turn whose step number was not valid
+        return None, step, "think turn without a valid step number"
+
     parse_ok = record.get("parse_ok")
     if parse_ok is False:
         return None, step, "parse_ok is false (logger substituted a default action)"
@@ -373,14 +407,26 @@ def _read_record(record: Any) -> tuple:
     return action, step, ""
 
 
-def extract_actions(records: Iterable) -> tuple:
-    """Turn schema v1.0 records into (actions, steps, skipped).
+def _think_step(record: Any) -> Optional[int]:
+    """Step number if ``record`` is a think turn (type step, is_think true, valid step), else None."""
+    if (
+        isinstance(record, Mapping)
+        and record.get("type") == STEP_TYPE
+        and record.get("is_think") is True
+        and _is_valid_step(record.get("step"))
+    ):
+        return record["step"]
+    return None
 
-    actions : list, str where usable, None where not (None ends a run).
-    steps   : list of int (or None), same length as actions.
-    skipped : list of SkippedRecord explaining every None.
 
-    ``episode_summary`` records are dropped silently and never read.
+
+def extract_actions_and_think_steps(records: Iterable) -> tuple:
+    """Turn schema records into (actions, steps, skipped, ignored_steps).
+
+    Think turns and parse failures are ignored. Their valid step numbers
+    are retained so they do not interrupt repeated-action runs.
+
+    episode_summary records are dropped silently.
     """
     if records is None or isinstance(records, (str, bytes)):
         raise TypeError("records must be a sequence of records")
@@ -388,14 +434,49 @@ def extract_actions(records: Iterable) -> tuple:
     actions: list = []
     steps: list = []
     skipped: list = []
+    ignored_steps: list = []
+
     for record_index, record in enumerate(records):
         if isinstance(record, Mapping) and record.get("type") == SUMMARY_TYPE:
-            continue  # not a step; do not look at anything inside it
+            continue
+
+        # Think turns are not environment actions.
+        think = _think_step(record)
+        if think is not None:
+            ignored_steps.append(think)
+            continue
+
+        # Parse failures are also not environment actions.
+        # Skip them without interrupting a repeated-action run.
+        if (
+            isinstance(record, Mapping)
+            and record.get("type") == STEP_TYPE
+            and _is_valid_step(record.get("step"))
+            and record.get("parse_ok") is False
+            and (
+                "is_think" not in record
+                or isinstance(record.get("is_think"), bool)
+            )
+        ):
+            ignored_steps.append(record["step"])
+            continue
+
         action, step, reason = _read_record(record)
         actions.append(action)
         steps.append(step)
+
         if action is None:
             skipped.append(SkippedRecord(record_index, step, reason))
+
+    return actions, steps, skipped, ignored_steps
+
+
+def extract_actions(records: Iterable) -> tuple:
+    """Same as extract_actions_and_think_steps() but returns (actions, steps, skipped).
+
+    Think turns are dropped (not environment actions).
+    """
+    actions, steps, skipped, _ = extract_actions_and_think_steps(records)
     return actions, steps, skipped
 
 
@@ -407,8 +488,10 @@ def check_repeated_actions(
     records: Iterable,
     config: Optional[RepeatedActionConfig] = None,
 ) -> RepeatedActionResult:
-    """Run the T10 check on schema v1.0 records (a prefix from load_prefix)."""
+    """Run the T10 check on schema records (a prefix from load_prefix)."""
     cfg = config or RepeatedActionConfig()
-    actions, steps, skipped = extract_actions(records)
-    result = detect_repeated_actions(actions, threshold=cfg.threshold, step_indexes=steps)
+    actions, steps, skipped, ignored_steps = extract_actions_and_think_steps(records)
+    result = detect_repeated_actions(
+        actions, threshold=cfg.threshold, step_indexes=steps, ignored_steps=ignored_steps
+    )
     return dataclasses.replace(result, skipped=tuple(skipped))
