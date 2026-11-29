@@ -45,7 +45,7 @@ Change it only by PR, agreed by all three. If you change it, bump `schema_versio
 | key | type | meaning |
 |---|---|---|
 | `type` | str | always `"episode_summary"` |
-| `schema_version` | str | `"1.1"` |
+| `schema_version` | str | `"1.5"` |
 | `episode_id` | str | matches the step lines |
 | `task_id` | str | ALFWorld game name taken from the gamefile path |
 | `task_input` | str | the goal text, e.g. `heat some potato and put it in sidetable` |
@@ -61,11 +61,11 @@ Change it only by PR, agreed by all three. If you change it, bump `schema_versio
 
 `outcome` values:
 - `success`: the environment reported the task won.
-- `failure`: the environment ended the episode without a win.
-- `max_steps`: the agent hit the step cap without a win.
+- `failure`: the environment itself ended the episode without a win (`done=True`, `won=False` from ALFWorld) - including the common case where this happens to coincide with `max_steps` real actions, since ALFWorld's own per-episode step limit is what actually ends it then, not our runner.
+- `max_steps`: our runner stopped the loop after `max_steps` real actions *without* the environment ever reporting `done` - i.e. we cut the episode off before ALFWorld would have ended it itself. Rare in practice when `max_steps` is set at or above ALFWorld's own limit (as it currently is for the pilot/full corpus, both 50): check `configs/agent_ollama.yaml` / `configs/agent.yaml` if you need to know which applies for a given run.
 - `error`: infrastructure problem (API down, environment crash). Not a task result. `validate_logs.py` excludes these from the corpus.
 
-`failure` and `max_steps` both count as "task failed" in analysis. `outcome` says how the episode ended; the failure *category* (why it went wrong) comes from the taxonomy and annotations, not from this field.
+`failure` and `max_steps` both count as "task failed" in analysis, and both are "the agent ran out of road" rather than a different kind of event - `max_steps` is not a more common case of "task failed" than `failure`, it is in fact the rarer one by construction (see above). `outcome` says how the episode ended; the failure *category* (why it went wrong) comes from the taxonomy and annotations, not from this field.
 
 ```jsonl-summary
 {"type":"episode_summary","schema_version":"1.5","episode_id":"ep_0001","task_id":"pick_heat_then_place_in_recep-Potato-None-SideTable-10","task_input":"heat some potato and put it in sidetable","initial_observation":"You are in the middle of a room. Looking quickly around you, you see a fridge 1, a microwave 1, a sidetable 1.","num_steps":12,"outcome":"success","model":"qwen/qwen3.8-27b","max_steps":40,"start_timestamp":"2026-11-22T10:14:50.000Z","end_timestamp":"2026-11-22T10:15:40.200Z","task_type":"heat","prompt_version":"react_v3.1"}
