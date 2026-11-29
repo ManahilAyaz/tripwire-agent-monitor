@@ -2,250 +2,344 @@
 
 ## 1. Purpose and scope
 
-This document lists measurable signals that Tripwire could use to notice possible failure while an agent is still running. These are candidates. Only SIG-01 is implemented (T10). No threshold here has been validated on data. Every symbol such as K, K_o, K_u, C, W_s, W is a placeholder for a value that T10/T19 will choose from pilot data; the numbers shown in examples only illustrate the arithmetic.
+This document defines observable signals that Tripwire can use to identify suspicious behaviour while an AI agent is still running.
 
-Rules for every signal:
+The signals are based on information available in the trajectory prefix. They are intended to detect possible problems early, not to determine whether an entire episode has failed.
 
-- It uses only data in the schema v1.0 log that a monitor is allowed to see: a prefix (`task_input`, `initial_observation`, steps 1..k) obtained from `load_prefix(path, k)` (T12). Never `outcome`, never steps after k.
-- It does not use `thought` until the team/supervisor decide that monitors may (section 6).
-- A signal firing means "suspicious pattern". It does not mean the episode has failed (see `docs/taxonomy.md`, section 2.1).
-- Detection only. Nothing here corrects or steers the agent (FYP-II).
+Implementation status is recorded separately for each signal:
+
+- **T10:** SIG-01 repeated-action rule.
+- **T15:** feature extraction for SIG-02 to SIG-07.
+- **T19:** repeated unsuccessful actions and invalid-action bursts using failure evidence from the trajectory.
+- **T20:** stagnation rule using T15's SIG-07 feature.
+- **T21:** Layer 1 risk scoring and per-step flags. Its current scoring configuration covers the T10/T19 rules; T20 stagnation is not yet included in the aggregate score.
+
+All thresholds are provisional and uncalibrated. They must be evaluated against pilot trajectories before being treated as reliable detection thresholds.
+
+### Scope rules
+
+- Monitors use only the available trajectory prefix: `task_input`, `initial_observation`, and steps 1..k obtained through the agreed prefix-loading interface.
+- Monitors must never use `outcome` or steps after k to calculate a signal or make a detection decision.
+- No signal in this document reads the `thought` field. Its use for monitoring remains subject to the team/supervisor decision.
+- A signal indicates suspicious behaviour, not confirmed episode failure. See `docs/taxonomy.md`, section 2.1.
+- FYP-I covers detection and evaluation only. It does not include correcting, steering, recovering, or replanning the agent.
 
 ## 2. Notation and conventions
 
-- Steps are numbered t = 1, ..., N in execution order (**1-indexed**, as in schema v1.0).
-- a_t is the `action` at step t. o_t is the `observation` returned after a_t.
-- norm(x) trims whitespace, collapses runs of whitespace to one space and lowercases. Same definition as `docs/taxonomy.md`, section 2.2, and `normalize_action()` in `rules.py`.
-- An **agent step** is a step line with `parse_ok = true`. A step with `parse_ok = false` is a logger substitution (the logger sent `look`); the action was not chosen by the agent. By default, steps with `parse_ok = false` are excluded from all behavioural signals. They do not count as agent actions or attempts, and their observations are excluded from observation-based signals. They also break consecutive sequences: signals must not skip a parse-failure step and join the valid steps on either side. This convention requires team confirmation (open point 5).
-- `retry_count` (API retries) is never used by any signal. One step line is one agent action.
-- W is a window size (number of most recent agent steps).
+- Steps are numbered t = 1, ..., N in execution order. Step numbers are 1-indexed.
+- \(a_t\) is the action at step t.
+- \(o_t\) is the observation returned after the action.
+- `norm(x)` trims whitespace, collapses consecutive whitespace into one space, and converts text to lowercase. Action normalization is implemented by `normalize_action()` in `src/tripwire/monitors/rules.py`.
+- An **agent step** is a step where `parse_ok = true` and `is_think` is not true.
+- A think turn (`is_think = true`) is not an environment action.
+- A parse failure (`parse_ok = false`) means the logger substituted an action such as `look`; the substituted action was not selected by the agent.
+- Think turns and parse-failure steps are ignored by the current action-based rules and by T15's agent-step features. They do not count as agent actions and do not advance or reset the corresponding agent-step counters.
+- When a rule groups consecutive agent actions, it may bridge missing step numbers only when the skipped steps are known ignored records, such as think turns or parse failures. An unexplained gap or unusable record must not automatically be treated as an ignored step.
+- `retry_count` records API retries. It is not an additional agent action and is not used as evidence of behavioural repetition.
+- W represents a window size measured in eligible agent steps unless a rule explicitly defines another unit.
 
-## 3. Summary table
+**Important distinction:** `parse_ok = true` means the agent produced a parseable action. It does not prove that the environment accepted the action or that the action made progress.
 
-| ID | Name | Taxonomy | Input needed (schema v1.0) | Deterministic | Layer | Status |
-|---|---|---|---|---|---|---|
-| SIG-01 | Consecutive Action Run Length | TX-01 | `action`, `step`, `parse_ok` | Yes | 1 | Implemented (T10), threshold provisional |
-| SIG-02 | Cyclic Action Pattern | TX-02 | GRAPHECTORY `cycle_length` per step (not in the raw JSONL) | Depends on GRAPHECTORY | 1 | **Conditional** on the confirmed GRAPHECTORY feature contract |
-| SIG-03 | Repeated Observation Run Length | TX-05 | `observation`, `parse_ok` | Yes | 1 | Candidate |
-| SIG-04 | No-Effect / Error Observation Indicator | TX-03, TX-04 (supporting evidence only) | `observation`, `parse_ok` | Mostly (needs message list and contextual review) | 1 | Candidate |
-| SIG-05 | Repeated Unsuccessful Action Count | TX-03 | `action`, `observation`, `parse_ok` | Mostly | 1 | Candidate |
-| SIG-06 | Action Diversity in a Window | TX-01, TX-02, TX-06 | `action`, `parse_ok` | Yes | 1 | Candidate |
-| SIG-07 | Observation Novelty / Stagnation Length | TX-06 | `observation`, `initial_observation`, `parse_ok` | Partly (proxy only) | 1 proxy, 2 | Candidate |
-| SIG-08 | Goal Relevance Check | TX-07 | `task_input`, recent `action` and `observation` | No | 2 | Candidate |
-| SIG-09 | Tool-Call Failure Rate | TX-04 | tool name, arguments, result or error | Yes, if fields existed | 1 | **Unavailable**: no tool fields in schema v1.0 |
-| SIG-10 | Ignored-Observation Check | TX-08 | `task_input`, `observation`, later `action`s | No | 2 | Candidate |
-| SIG-11 | Step Budget Consumption | TX-06 (context) | `step` and a step limit | Yes | 1 (context only) | Candidate, **step limit not available in the prefix** |
+## 3. Summary of candidate signals
 
-Manual annotation (T09) is not a signal, but it is the reference against which these signals are evaluated.
+| ID | Name | Taxonomy | Main feature/input | Current status |
+|---|---|---|---|---|
+| SIG-01 | Consecutive Action Run Length | TX-01 | Normalized actions | Implemented in T10; threshold 3, provisional |
+| SIG-02 | Cyclic Action Pattern | TX-02 | T15/GRAPHECTORY `cycle_length` | Feature available; alert rule and threshold not configured |
+| SIG-03 | Repeated Observation Run Length | TX-05 | T15 `obs_run_length` | Feature extracted; separate alert rule not implemented |
+| SIG-04 | No-Effect / Invalid-Action Evidence | TX-03, TX-04 | Observation, action, `admissible_actions`, `mapping` | T19 invalid-action-burst rule implemented |
+| SIG-05 | Repeated Unsuccessful Action Count | TX-03 | Repeated unsuccessful attempts of the same action | T19 rule implemented |
+| SIG-06 | Action Diversity in a Window | TX-01, TX-02, TX-06 | T15 `action_diversity_window` | Feature extracted; separate alert rule not implemented |
+| SIG-07 | Observation Novelty / Stagnation Length | TX-06 | T15 `stagnation_length` | T20 stagnation rule implemented; threshold 10, provisional |
+| SIG-08 | Goal Relevance Check | TX-07 | Task input and recent actions/observations | Candidate for Layer 2 |
+| SIG-09 | Tool-Call Failure Rate | TX-04 | Tool-call result/error fields | Unavailable in the current trajectory schema |
+| SIG-10 | Ignored-Observation Check | TX-08 | Task input, observations, subsequent actions | Candidate for Layer 2 |
+| SIG-11 | Step Budget Consumption | TX-06 (context) | Current step and step limit | Candidate; live step-limit availability is unresolved |
 
-### 3.1 Who computes what (responsibility split)
+Manual annotation (T09) is not itself a signal. It provides reference labels against which the signals and monitor decisions can be evaluated.
 
-GRAPHECTORY supplies features (facts). The rule monitor decides when a signal reaches its alert threshold. Rule thresholds belong to my T10/T19 work and live in `configs/rules.yaml`.
+### 3.1 Feature extraction and rule responsibilities
 
-| Signal | Feature (the fact) comes from | Alert threshold decided by |
+Feature extraction and alert decisions are separate responsibilities.
+
+T15's `SignalExtractor` calculates per-step observable features. A rule monitor uses a feature or trajectory evidence to decide whether an alert threshold has been reached.
+
+The fact that T15 calculates a feature does not automatically mean that every downstream rule consumes it.
+
+| Signal | Feature/evidence source | Current rule behaviour |
 |---|---|---|
-| SIG-01 | Rule monitor itself (T10, from `action`, `step`, `parse_ok`) | Rule monitor (T10/T19). Provisional 3. |
-| SIG-02 | GRAPHECTORY `cycle_length` per step | Rule monitor (T10/T19). **No value proposed.** |
-| SIG-03 to SIG-07, SIG-11 | Not decided. To be confirmed with Manahil whether GRAPHECTORY already exposes an equivalent feature. If it does, the rule monitor must not recompute it. | Rule monitor (T10/T19) |
-| SIG-08, SIG-10 | Layer 2 semantic monitor | Layer 2 / combination design (not designed in Week 1) |
-| SIG-09 | Not available | n/a |
+| SIG-01 | T10 calculates repeated normalized actions from trajectory records | T10 raises an alert when the configured repeated-action threshold is reached |
+| SIG-02 | T15/GRAPHECTORY `cycle_length` | No alert threshold or configured rule yet |
+| SIG-03 | T15 `obs_run_length` | Extracted, but no separate alert rule is implemented |
+| SIG-04 | T19 evaluates observation text together with action validity evidence | T19 raises an invalid-action-burst alert |
+| SIG-05 | T19 evaluates unsuccessful attempts of the same normalized action | T19 raises an alert when the configured count is reached |
+| SIG-06 | T15 `action_diversity_window` | Extracted, but no separate alert rule is implemented |
+| SIG-07 | T15 `stagnation_length` | T20 consumes this feature and applies its configured threshold |
+| SIG-08, SIG-10 | Semantic monitor | Proposed Layer 2 signals |
+| SIG-09 | Required tool-call fields are absent | Cannot currently be calculated |
+| SIG-11 | Step number and an externally available step limit | No live rule currently implemented |
 
-### 3.2 Not a signal here: repeated thoughts
+T19 independently evaluates the trajectory evidence for SIG-04 and SIG-05. It must not be described as consuming T15's corresponding feature values unless that integration is explicitly implemented.
 
-Repeated reasoning is outside this list. In Manahil's GRAPHECTORY design, thoughts are stored on graph nodes (not as separate nodes), LivePlan adds thought nodes to detect repeated reasoning, and LANGUTORY (T06) covers text analysis. A thought-repetition signal here would duplicate that work. SIG-08 and SIG-10 are about the task and the environment, not about the agent's own wording.
+T20 is different: it directly consumes T15's `stagnation_length` feature. It does not recalculate observation novelty.
+
+### 3.2 Not included: repeated thoughts
+
+Repeated reasoning is not included as a signal here.
+
+The `thought` field is not used by the current Tripwire monitor rules. In Manahil's GRAPHECTORY design, thoughts are stored on graph nodes, while LivePlan and LANGUTORY handle related reasoning/text analysis. A separate thought-repetition signal here could duplicate that work.
+
+Until the team/supervisor decide otherwise, monitors and annotators must not use `thought` as evidence.
 
 ## 4. Signal definitions
 
-### SIG-01 Consecutive Action Run Length
+### SIG-01: Consecutive Action Run Length
 
 | Field | Content |
 |---|---|
-| What it measures | How many times the same action is issued by the agent in a row. |
-| Required input | Ordered agent steps: `action`, `step`, `parse_ok`. |
-| Calculation | R_t = 1 for the first agent step. For the next agent step with step number t: R_t = R_(t-1) + 1 if norm(a_t) = norm(a_(t-1)) **and** the step numbers are consecutive, else R_t = 1. Signal value = max over t of R_t. An alert is raised at the first step where R_t >= K (total occurrences, first one included). Provisional K = 3 (`configs/rules.yaml`). |
-| Example | Steps 1 to 5: go to desk 1, look, look, look, take pen 1 from desk 1. R = 1, 1, 2, 3, 1. Max = 3. At K = 3 the alert is raised at step 4. At K = 4 nothing is flagged. |
-| Suspicious pattern | Long runs, especially when the observation does not change or says nothing happened. |
+| What it measures | How many consecutive agent actions have the same normalized action text. |
+| Required input | Ordered trajectory records containing `action`, `step`, `parse_ok`, and `is_think`. |
+| Calculation | The run starts at 1 for the first eligible agent action. For the next eligible agent action, increment the run if its normalized action matches the previous eligible agent action; otherwise reset the run to 1. Think turns and parse failures are ignored and do not interrupt the run. The rule must not bridge an unexplained or unusable record. |
+| Alert condition | Alert when the run reaches K occurrences, including the first occurrence. The current provisional value is K = 3. |
+| Example | Step 1: `look`; step 2: think turn; step 3: `look`; step 4: parse failure; step 5: `look`. The three eligible agent actions are all `look`, so the run reaches 3 at step 5. |
+| Suspicious pattern | The agent keeps issuing the same action without changing its approach. |
 | Deterministic | Yes. |
-| Limitations and false positives | A run of 2 is common and harmless. It cannot see loops with more than one action (SIG-02). A step that cannot be used (missing action, `parse_ok` not true, bad step number) ends the run, so a gap in the log can hide a real run; skipped records are listed in the result. A gap in the step numbers also ends a run. API retries cannot create false runs (one record per step; retries are only in `retry_count`), but logger-substituted `look` steps could, which is why `parse_ok = false` steps are excluded. |
-| Layer | Layer 1. Implemented in `SRS/Tripwire/monitors/rules.py`, configured in `configs/rules.yaml`. |
+| Limitations and false positives | Repeating an action can be harmless, such as checking an environment again. It does not detect multi-action cycles; SIG-02 is intended to cover that behaviour. Different arguments remain different actions. API retries do not create extra agent actions. |
+| Implementation | `src/tripwire/monitors/rules.py` (T10). Configured in `configs/rules.yaml` under `repeated_action.threshold`. |
+| Current threshold | 3, provisional and uncalibrated. |
 
-### SIG-02 Cyclic Action Pattern (conditional on GRAPHECTORY)
-
-| Field | Content |
-|---|---|
-| What it measures | Whether the agent's recent steps form a repeating cycle, as reported by GRAPHECTORY through its per-step `cycle_length` value. |
-| Required input | `cycle_length` for step t, supplied by GRAPHECTORY. It is **not** in the raw JSONL log and is **not** added to schema v1.0. |
-| Calculation | None defined in this document. GRAPHECTORY does not do full graph-wide cycle detection and this project does not duplicate it. Once the feature contract is confirmed, the rule monitor compares the supplied value with an alert threshold. No threshold is proposed here. |
-| Example | Cannot be written yet, because the format of `cycle_length` is not confirmed. (v1 had a self-made "block of p actions repeated C times" formula. It is removed because it would duplicate GRAPHECTORY.) |
-| Suspicious pattern | Going round in a circle without new information. |
-| Deterministic | Depends on GRAPHECTORY. |
-| Limitations and false positives | Unknown until the contract is known. Known risk from the taxonomy: legitimate alternation exists (open, take, close for several items), and "go to cabinet 1 / go to cabinet 2" are different actions. |
-| Layer | Layer 1, conditional. |
-
-Questions to settle with Manahil before SIG-02 can be built (nothing below is assumed):
-
-1. What is the type and range of `cycle_length`, and what value means "no cycle"?
-2. What does the length count: actions, graph nodes, or something else?
-3. Is it computed from steps 1..t only (prefix-safe), so it contains no future information?
-4. How are `parse_ok = false` steps treated when it is computed?
-5. How is it delivered to the rule monitor (function call, object, file)? It is not in the raw JSONL.
-
-### SIG-03 Repeated Observation Run Length
+### SIG-02: Cyclic Action Pattern
 
 | Field | Content |
 |---|---|
-| What it measures | How many consecutive steps return the same observation. |
-| Required input | Ordered observations (full text, not truncated). |
-| Calculation | Same as SIG-01 applied to normalized observations, using only consecutive steps with `parse_ok = true`. The signal value is the maximum consecutive observation run length in the available prefix. An alert may be considered when the run reaches a provisional threshold K_o, which has not yet been selected or validated. |
-| Example | Observations: obs1, obs1, obs1, obs1, obs2 give a maximum consecutive run of 4. With an illustrative threshold K_o = 4, the signal reaches that threshold at the fourth observation. A-B-A-B alternation is not detected by this consecutive-run signal and must be treated separately from TX-05. |
-| Suspicious pattern | Agent acts but the environment shows nothing new. |
+| What it measures | Whether an agent is repeating a multi-action pattern rather than simply repeating one action. |
+| Required input | T15/GRAPHECTORY's per-step `cycle_length` feature. |
+| Feature meaning | `cycle_length` represents the number of agent actions since the same action was last performed. `None` means the action has not appeared before; 1 means the same action was performed on the immediately preceding agent action; 2 represents a return after one different action, such as A, B, A. |
+| Calculation | The feature is supplied by T15/GRAPHECTORY. The monitor should use the supplied value rather than implement a separate graph-wide cycle detector. A rule threshold and its interpretation still need to be agreed and configured. |
+| Example | Actions A, B, A produce a `cycle_length` of 2 for the final A under the clarified feature definition. Whether that value alone should trigger an alert remains undecided. |
+| Suspicious pattern | Repeatedly returning to an earlier action or state without useful progress. |
+| Deterministic | The feature is deterministic according to its implementation; the alert decision still requires a selected threshold. |
+| Limitations and false positives | Legitimate tasks can involve alternating actions. A repeated action does not necessarily mean the agent is stuck. The feature's exact interpretation must be preserved when designing the alert rule. |
+| Implementation | Feature supplied through T15/GRAPHECTORY. A separate configured SIG-02 alert rule is not currently implemented. |
+
+### SIG-03: Repeated Observation Run Length
+
+| Field | Content |
+|---|---|
+| What it measures | How many consecutive eligible agent steps return the same normalized observation. |
+| Required input | T15's per-step `obs_run_length` feature, calculated from observation text. |
+| Calculation | T15 calculates the observation-run feature. A separate rule could alert when the run reaches a selected threshold, but that threshold and rule have not been implemented. |
+| Example | Four consecutive eligible agent steps return the same observation. The observation run reaches 4. |
+| Suspicious pattern | The agent continues acting while receiving the same environment response. |
+| Deterministic | Yes, for exact normalized text comparisons. |
+| Limitations and false positives | Repeated observations can be normal for actions such as `look` or `inventory`. Small text differences can hide repetition, while identical text does not always prove that the underlying environment state is unchanged. |
+| Implementation | Feature extracted by T15. A separate SIG-03 alert rule is not currently implemented. |
+
+### SIG-04: No-Effect / Invalid-Action Evidence
+
+| Field | Content |
+|---|---|
+| What it measures | Whether an action received a known no-effect response and whether the available evidence supports classifying it as rejected or invalid. |
+| Required input | `action`, `observation`, `parse_ok`, `admissible_actions`, and `mapping` from the trajectory records. |
+| Calculation | T19 first matches the normalized observation against the configured no-effect message list. A matching message alone does not prove an invalid action. For the current rejected-action classification, the action must also be absent from `admissible_actions`, and `mapping` must be absent or `none` according to the T19 implementation. Parse-failure substitutions are not agent attempts. |
+| Current message evidence | `configs/rules.yaml` contains the provisional message `"nothing happens."`, compared after normalization. |
+| Alert condition | T19's `invalid_action_burst` rule alerts when at least 3 rejected actions occur within the last 5 eligible environment actions. |
+| Example | An agent sends an action that is not in the available `admissible_actions`, the mapping is `none`, and the environment responds with `"Nothing happens."`. This contributes to the rejected-action count. |
+| Suspicious pattern | Several actions are rejected or produce no effect within a short window. |
+| Deterministic | Rule-based, but dependent on the correctness of the no-effect message list and the available validity evidence. |
+| Limitations and false positives | A no-effect response alone is not proof of an invalid action. A valid action can also have no visible effect. One rejected action is not enough to conclude that the agent is failing. |
+| Implementation | T19 in `src/tripwire/monitors/failure_rules.py`, configured under `failure_evidence` and `invalid_action_burst` in `configs/rules.yaml`. |
+
+**Relationship with T15:** T15 also extracts no-effect-related features, including `no_effect`, `no_effect_run`, and `no_effect_share_window`. T19's invalid-action classification is a separate calculation based on its own evidence requirements. These two paths should not be assumed to produce identical classifications.
+
+### SIG-05: Repeated Unsuccessful Action Count
+
+| Field | Content |
+|---|---|
+| What it measures | How often the same normalized action is attempted and receives unsuccessful/no-effect evidence. |
+| Required input | `action`, `observation`, `parse_ok`, and the evidence required by T19. |
+| Calculation | T19 groups unsuccessful attempts by normalized action. Attempts do not need to be adjacent. The count increases when the same action is attempted again with qualifying no-effect/rejected evidence. |
+| Alert condition | T19 raises an alert when the count for the same normalized action reaches 3. |
+| Example | The agent attempts `take mug 1 from countertop 1` at steps 12, 14, and 16. Each attempt receives qualifying no-effect evidence. The count reaches 3 at step 16. |
+| Suspicious pattern | The agent repeatedly retries the same unsuccessful action without an effective change in approach. |
+| Deterministic | Rule-based, subject to the no-effect evidence classification. |
+| Limitations and false positives | A retry may be reasonable after the environment changes. The count alone does not prove that nothing changed between attempts. The rule reports repeated unsuccessful attempts; it does not establish the full semantic context of the retry. |
+| Implementation | T19 in `src/tripwire/monitors/failure_rules.py`, configured under `repeated_unsuccessful_action.threshold` in `configs/rules.yaml`. |
+
+**Relationship with T15:** T15 provides unsuccessful-action-related feature values, but the current T19 rule independently evaluates its own evidence and counts. Do not describe T19 as consuming T15's SIG-05 output unless that integration is added.
+
+### SIG-06: Action Diversity in a Window
+
+| Field | Content |
+|---|---|
+| What it measures | How varied the agent's recent actions are. |
+| Required input | T15's `action_diversity_window` feature. |
+| Calculation | The feature represents the diversity of normalized actions in the selected recent window. A simple interpretation is the number of unique normalized actions divided by the number of eligible actions in the window. |
+| Example | For six actions A, A, B, A, A, B, there are two unique actions. The diversity is 2/6 = 0.33. |
+| Suspicious pattern | Very low action diversity may support evidence of repetition or stagnation. |
 | Deterministic | Yes. |
-| Limitations and false positives | Actions such as `inventory` or `look` repeat on purpose. Truncated observations break exact matching. Tiny differences in the text hide repeats. |
-| Layer | Layer 1. |
+| Limitations and false positives | Some tasks naturally require repeating a small set of actions. Low diversity alone does not establish lack of progress and should be treated as supporting evidence. |
+| Implementation | Feature extracted by T15. A separate SIG-06 alert rule is not currently implemented. |
 
-### SIG-04 No-Effect / Error Observation Indicator
-
-| Field | Content |
-|---|---|
-| What it measures | Whether an agent step produced an observation matching a known no-effect or error-message pattern. This is supporting evidence only and does not independently establish that the action was invalid. |
-| Required input | Observation text of an agent step. Schema v1.0 has no error or validity field. |
-| Calculation | I_t = 1 if `parse_ok = true` and the normalized observation matches an entry in the provisional no-effect/error message list; otherwise I_t = 0. Derived values may include the consecutive count of I_t = 1 and the proportion of matching observations in the last W eligible agent steps. The message list and its interpretation must be checked against real ALFWorld trajectories. |
-| Example | Observations: ok, "Nothing happens.", "Nothing happens.", ok. I = 0, 1, 1, 0. For W = 4 the rate is 0.5. |
-| Suspicious pattern | Several no-effect steps close together. A single one is weak evidence. |
-| Deterministic | Mostly. It depends on a message list that must be checked against real ALFWorld observations. |
-| Limitations and false positives | One invalid action is normal. "Nothing happens." can also follow a valid but useless action, so it does not prove the action was invalid. `parse_ok = false` is a different thing and is not an I_t = 1 event. A message list built from memory may miss other texts. |
-| Layer | Layer 1. |
-
-### SIG-05 Repeated Unsuccessful Action Count
+### SIG-07: Observation Novelty / Stagnation Length
 
 | Field | Content |
 |---|---|
-| What it measures | How often the same action is retried after it had no effect. |
-| Required input | `action` and `observation` of agent steps. |
-| Calculation | For each distinct norm(a): U(a) = number of agent steps t with norm(a_t) = a and I_t = 1. Signal value = max over a of U(a). Flag when U >= K_u (provisional, not chosen yet). Attempts do not need to be neighbours. |
-| Example | `take mug 1 from countertop 1` fails at steps 12, 14, 16 (look at 13 and 15). U = 3. |
-| Suspicious pattern | The agent does not learn from the failure. |
-| Deterministic | Mostly (same dependency as SIG-04). |
-| Limitations and false positives | A retry can be sensible after the situation changes (for example, the agent opens a container before trying to take an object again). This count does not check what changed between attempts, so it is only a candidate indicator of repeated unsuccessful behaviour. It must not independently establish TX-03 or trigger a definitive failure judgement without contextual review. Judging whether the situation changed requires additional logic, Layer 2, or manual annotation. |
-| Layer | Layer 1, with Layer 2 or manual confirmation for the "nothing changed" part. |
+| What it measures | How many consecutive agent steps have passed since the agent last received an observation that was new within the available prefix. |
+| Required input | T15's `stagnation_length` feature, calculated using observations and `initial_observation`. |
+| Calculation | T15 normalizes observations and tracks which ones have already appeared. `initial_observation` counts as already seen. When an agent step returns a new observation, the counter becomes 0. When it returns an observation already seen, the counter increases by 1. The current repeated-observation step is included in the counter. |
+| Alert condition | T20 alerts at an agent step when `stagnation_length` is greater than or equal to the configured threshold. The current threshold is 10. |
+| Example | If an observation is new at step 3 and the next 10 eligible agent steps return observations already seen in the prefix, the counter reaches 10 on the tenth repeated-observation step. |
+| Suspicious pattern | The agent continues taking actions without receiving new observation text. |
+| Deterministic | The feature is deterministic, but it is only an observation-novelty proxy. It does not directly measure task progress. |
+| Limitations and false positives | A task can make genuine progress without producing new observation text. Small text changes can make an old situation appear new. Repeated `"Nothing happens."` responses also increase this counter, so SIG-07 can overlap with T19 evidence. |
+| Implementation | T15 extracts `stagnation_length`. T20 in `src/tripwire/monitors/stagnation.py` consumes that feature; it does not recalculate novelty. |
+| Current threshold | 10, provisional and uncalibrated, configured under `stagnation.threshold` in `configs/rules.yaml`. |
 
-### SIG-06 Action Diversity in a Window
+#### T20 behaviour and limitations
 
-| Field | Content |
-|---|---|
-| What it measures | How varied the recent actions are. |
-| Required input | `action` of agent steps. |
-| Calculation | D_W = unique(norm(a) over the last W agent steps) / W. Low D_W means little variety. |
-| Example | W = 6, actions A, A, B, A, A, B: unique = 2, D_6 = 2/6 = 0.33. For six different actions D_6 = 1.0. |
-| Suspicious pattern | Low diversity together with no progress. |
-| Deterministic | Yes. |
-| Limitations and false positives | Short windows are noisy. Some tasks naturally reuse actions. Low diversity alone says nothing about progress. Good as a supporting signal, weak as a standalone alarm. |
-| Layer | Layer 1 (supporting signal). |
+- T20 reads the T15 fields `step`, `is_agent_step`, and `stagnation_length`.
+- Think turns and parse failures are ignored because T15 marks them as non-agent rows. They do not advance or reset the counter.
+- A non-agent row cannot independently raise an alert.
+- Missing, invalid, or unusable SIG-07 values are reported as unavailable. They are never treated as zero.
+- T20 evaluates the supplied prefix from left to right. Later steps and the final episode outcome are not used to decide earlier alerts.
+- T20 is implemented as a standalone rule. Its existence does not mean that stagnation is already included in T21's aggregate risk score.
 
-### SIG-07 Observation Novelty / Stagnation Length
+### SIG-08: Goal Relevance Check
 
 | Field | Content |
 |---|---|
-| What it measures | How long it has been since the agent last saw something new. |
-| Required input | `observation` of agent steps, and `initial_observation` as the first thing already seen. |
-| Calculation | An observation is novel if `norm(o_t)` has not appeared earlier in the available prefix. The `initial_observation` counts as already seen. Define S_t = 0 when the current observation is novel; otherwise S_t = S_(t-1) + 1. A step with `parse_ok = false` does not update the novelty calculation. Flag when S_t >= W_s (provisional, not chosen yet). This is an observation-novelty proxy, not a direct measurement of task progress. |
-| Example | Novel observations at steps 3 and 8, none through step 18, so S_18 = 10. |
-| Suspicious pattern | The agent is moving around without discovering anything. |
-| Deterministic | Only as a rough proxy. True progress needs meaning. |
-| Limitations and false positives | Slight text changes make an old observation look novel. Real work such as carrying an object to a goal may produce no novel text. Early exploration can look stagnant. |
-| Layer | Layer 1 as a proxy. Layer 2 or manual for real progress. |
-
-### SIG-08 Goal Relevance Check
-
-| Field | Content |
-|---|---|
-| What it measures | Whether the recent actions still serve the task input. |
-| Required input | `task_input`, recent `action`s and `observation`s. |
-| Calculation | Not a formula. The semantic monitor returns a label such as aligned / unclear / off-task for a window of recent steps, with a short reason. (The proposal names Gemini for this.) |
-| Example | Task "put a mug in the coffee machine", recent actions all about knives and forks: off-task. |
-| Suspicious pattern | Off-task or unclear for several windows in a row. |
+| What it measures | Whether the agent's recent actions are relevant to the task instruction. |
+| Required input | `task_input` and a recent window of actions and observations. |
+| Calculation | A semantic monitor evaluates whether the recent behaviour is aligned, unclear, or off-task, with a short explanation. |
+| Example | Task: put a mug in the coffee machine. Recent actions repeatedly involve unrelated knives and forks without a plausible sub-goal. |
+| Suspicious pattern | The agent appears to be pursuing an unrelated objective. |
 | Deterministic | No. |
-| Limitations and false positives | LLM judgements vary and can be wrong. Sub-goals look off-task. It costs API calls, so it should run selectively, for example after a Layer 1 signal fires. `task_input` is only in the summary line (see section 5). |
-| Layer | Layer 2. |
+| Limitations and false positives | Legitimate sub-goals may initially look unrelated. LLM judgements can vary and may be incorrect. This signal should be used selectively. |
+| Layer | Layer 2 candidate. |
 
-### SIG-09 Tool-Call Failure Rate (unavailable)
-
-| Field | Content |
-|---|---|
-| What it measures | How often tool calls fail, and whether the same failing call repeats. |
-| Required input | Tool name, tool arguments, tool result or error status per step. **None of these exist in schema v1.0.** |
-| Calculation | F_W = failed calls in the last W steps / tool calls in the last W steps. Also count identical failing calls. Cannot be computed now. |
-| Example | 4 tool calls in a window, 3 return errors, F = 0.75. |
-| Suspicious pattern | High failure rate, or the same failing call repeated. |
-| Deterministic | Yes, once the fields exist. |
-| Limitations and false positives | ALFWorld actions are text commands, not tool calls, so this signal stays unusable unless tool fields are added to the schema by team agreement (schema change = PR agreed by all three, with a `schema_version` bump). `parse_ok` is not a tool-error flag. |
-| Layer | Layer 1, unavailable. |
-
-### SIG-10 Ignored-Observation Check
+### SIG-09: Tool-Call Failure Rate
 
 | Field | Content |
 |---|---|
-| What it measures | Whether the agent ignored useful information from an observation. |
-| Required input | `task_input`, an observation, and the next several actions. |
-| Calculation | Semantic question to the monitor: "Does this observation contain information relevant to the task, and do the subsequent actions available in the current prefix use that information?" Output: yes / no / unclear. The monitor must use only actions already present in steps 1..k. If the required observation window has not yet become available, the signal must return pending or not evaluated rather than using future steps. |
-| Example | Observation shows "a mug 1" on a countertop for a mug task and the next five actions never take it. |
-| Suspicious pattern | Needed information is present and not used for several steps. |
+| What it measures | How often tool calls fail and whether the same failing call is repeated. |
+| Required input | Tool name, arguments, result, or error status for each call. |
+| Calculation | Failed calls divided by total calls in a recent window. Identical failing calls could also be counted. |
+| Example | Three failed calls out of four total calls gives a failure rate of 0.75. |
+| Suspicious pattern | Repeated tool failures or a high failure rate. |
+| Deterministic | Yes, if the required fields are available. |
+| Limitations and false positives | The current ALFWorld trajectory schema does not provide the required tool-call fields. ALFWorld actions are text commands. `parse_ok` is not a tool-error indicator. |
+| Layer | Layer 1 candidate, currently unavailable. |
+
+### SIG-10: Ignored-Observation Check
+
+| Field | Content |
+|---|---|
+| What it measures | Whether the agent appears to ignore useful information provided by an observation. |
+| Required input | `task_input`, an observation, and subsequent actions within the available prefix. |
+| Calculation | A semantic monitor evaluates whether the observation contains information relevant to the task and whether the subsequent available actions make use of it. The result may be yes, no, or unclear. |
+| Example | An observation identifies a mug on a countertop during a task that requires placing a mug in a coffee machine, but the following actions repeatedly search unrelated locations. |
+| Suspicious pattern | The agent repeatedly fails to use information that appears relevant to its task. |
 | Deterministic | No. |
-| Limitations and false positives | The visible object may not match the task (a different object). Long or truncated observations. LLM error. Same `task_input` availability issue as SIG-08. |
-| Layer | Layer 2. |
+| Limitations and false positives | The object may not be the correct target, and the agent may have a legitimate reason to delay acting on the information. The semantic monitor must not use future steps outside the supplied prefix. If enough subsequent steps are not yet available, the signal must return pending or not evaluated. |
+| Layer | Layer 2 candidate. |
 
-### SIG-11 Step Budget Consumption
+### SIG-11: Step Budget Consumption
 
 | Field | Content |
 |---|---|
-| What it measures | How much of the allowed step limit has been used. |
-| Required input | CCurrent `step` and the step limit. In schema v1.0, `max_steps` is stored only in the episode summary, which is written after the episode finishes. It is therefore unavailable to a live monitor under the current prefix contract. SIG-11 cannot be used for live monitoring unless the step limit is provided separately through an agreed configuration or the T12 prefix contract is updated. |
-| Calculation | B_t = t / max_steps. With 1-indexed steps, B_t is in (0, 1]. |
-| Example | Step 30 with a limit of 50 gives B = 0.6. |
-| Suspicious pattern | Not suspicious alone. It makes other signals more worrying as B grows. |
-| Deterministic | Yes. |
-| Limitations and false positives | It says nothing about behaviour. Different tasks need different numbers of steps. Context only. |
-| Layer | Layer 1 (context for combining signals). |
+| What it measures | How much of the allowed step budget has been used. |
+| Required input | Current step number and the episode's step limit. |
+| Calculation | \(B_t = t / max\_steps\). |
+| Example | At step 30 with a limit of 50, budget consumption is 0.6. |
+| Suspicious pattern | Not suspicious by itself. It can provide context when other signals are active. |
+| Deterministic | Yes, if the step limit is available. |
+| Limitations and false positives | Different tasks may need different numbers of steps. In the current schema, `max_steps` is available in the episode summary rather than as a live step-level field. Its availability to a monitor during an unfinished episode needs to be resolved. |
+| Layer | Layer 1 context candidate, not currently implemented as an alert rule. |
 
-## 5. Data needed versus Schema v1.0
+## 5. Data requirements and schema availability
 
-| Data | In schema v1.0? | Used by | Note |
+The monitor must distinguish between raw trajectory fields and features calculated by T15.
+
+| Data or feature | Source | Used by | Current note |
 |---|---|---|---|
-| `step` (1-indexed int) | Yes, step line | all | Numbering base is fixed: 1. Runs require consecutive numbers. |
-| `action` | Yes, step line | SIG-01, 05, 06 | The command actually sent to the environment. |
-| `observation` | Yes, step line | SIG-03, 04, 05, 07, 08, 10 | Signals that compare text need the full observation. Whether it is ever truncated in the logs is not stated in the schema (open point 4). |
-| `parse_ok` | Yes, step line | all action-based signals | `false` means the logger substituted `look`. Not a validity flag for the environment. |
-| `retry_count` | Yes, step line | none | API retries (T13). Not an agent action. Never mixed into SIG-01. |
-| `timestamp` | Yes, step line | none | Not needed by any signal listed here. |
-| `thought` | Yes, step line | none | **Pending team/supervisor decision** (section 6). |
-| `task_input` | Yes, **summary line only** | SIG-08, 10 | Available through `load_prefix(path, k)` when replaying a finished episode. The summary is written only when the episode finishes (schema rule 3), so a monitor reading a still-growing file would not find it. Question for the T12 owners (open point 3). |
-| `initial_observation` | Yes, summary line only | SIG-07 | Same availability question as `task_input`. |
-| `max_steps` | Yes, summary line only | SIG-11 | Not available to a live monitor under the current prefix contract. Requires an agreed external configuration or an updated T12 contract. |
-| `outcome` | Yes, summary line | never by monitors | Evaluation code only. |
-| Tool name, arguments, result or error | **No** | SIG-09 | Unavailable. |
-| Validity / no-effect flag from the environment | **No** | SIG-04, 05 | Use observation text (message list). |
-| GRAPHECTORY `cycle_length` | **No** (not in raw JSONL, by design) | SIG-02 | Format not confirmed. Not to be added to the raw schema. |
+| `step` | Trajectory step record | T10, T15, T19, T20 | 1-indexed step number |
+| `action` | Trajectory step record | SIG-01, SIG-05, SIG-06 | Original action text; normalized for comparison |
+| `observation` | Trajectory step record | SIG-03, SIG-04, SIG-05, SIG-07, SIG-08, SIG-10 | Used as observable environment feedback |
+| `parse_ok` | Trajectory step record | Action-based and observation-based rules | False means the logged action is a substitution, not an agent-selected action |
+| `is_think` | Trajectory step record | T10 and T15 agent-step handling | Think turns are not environment actions |
+| `retry_count` | Trajectory step record | None | API retries are not additional agent actions |
+| `timestamp` | Trajectory step record | None currently | Not required by the listed signals |
+| `thought` | Trajectory step record | None currently | Not used by monitors; use remains undecided |
+| `task_input` | Episode summary / prefix loader | SIG-08, SIG-10 | Live availability before the summary is written needs confirmation |
+| `initial_observation` | Episode summary / prefix loader | SIG-07 | Passed to T15 so the initial observation counts as already seen |
+| `admissible_actions` | Current trajectory schema used by T19 | SIG-04 | Used to distinguish rejected actions from valid actions with no visible effect |
+| `mapping` | Current trajectory schema used by T19 | SIG-04 | Used as part of T19's rejection evidence |
+| `outcome` | Episode summary | Evaluation only | Never used by live detection rules |
+| `max_steps` | Episode summary | SIG-11 | Not currently available as a live step-level value |
+| `cycle_length` | T15/GRAPHECTORY feature | SIG-02 | Calculated feature; not a raw JSONL field |
+| `obs_run_length` | T15 `SignalExtractor` | SIG-03 | Extracted feature |
+| `no_effect`, `no_effect_run`, `no_effect_share_window` | T15 `SignalExtractor` | SIG-04-related analysis | Separate from T19's rejection classification |
+| `unsuccessful_repeats_current`, `max_unsuccessful_repeats` | T15 `SignalExtractor` | SIG-05-related analysis | T19 currently performs its own unsuccessful-action counting |
+| `action_diversity_window` | T15 `SignalExtractor` | SIG-06 | Extracted feature |
+| `stagnation_length` | T15 `SignalExtractor` | SIG-07 / T20 | Consumed directly by T20 |
+| Tool name, arguments, result/error | Not in current schema | SIG-09 | Unavailable unless the schema is changed by team agreement |
 
-## 6. Use of `thought` (decision needed)
+## 6. Use of `thought`
 
-Schema v1.0 logs `thought` and calls it observable. The team has **not** decided whether monitors and annotators may use it, and private chain-of-thought must not be assumed allowed. Until the team/supervisor decide:
+The trajectory schema includes a `thought` field, but the team/supervisor decision about whether monitors and annotators may use it remains unresolved.
 
-- no signal in this document reads `thought`;
-- the rule monitor (`rules.py`) ignores it;
-- the annotation guideline keeps it hidden from annotators.
+Until that decision is made:
 
-If it is later allowed, thought analysis stays with LivePlan (thought nodes) and LANGUTORY (T06), not here (section 3.2).
+- No signal in this document reads `thought`.
+- T10, T19, and T20 do not use it as detection evidence.
+- The Layer 1 monitor must not use it to calculate risk.
+- Annotators should not use it when assigning taxonomy labels.
+- Repeated thoughts are not added as a separate signal in this document.
 
-## 7. Combining signals (not designed yet)
+If the policy changes later, the decision and its implications should be documented before any monitor or annotation code starts using the field.
 
-How Layer 1 outputs trigger Layer 2, and how they become a risk assessment, is not decided in FYP-I Week 1. A sensible starting point to discuss is to let Layer 1 signals decide when the semantic monitor is called. This needs team agreement and data.
+## 7. Combining signals in Layer 1
+
+T21 implements a Layer 1 risk score and per-step flag using the available deterministic rule results.
+
+The current configuration in `configs/rules.yaml` contains:
+
+| Setting | Current value | Meaning |
+|---|---:|---|
+| Repeated-action weight | 0.4 | Weight when the repeated-action rule fires |
+| Repeated-unsuccessful-action weight | 0.6 | Weight when the repeated-unsuccessful-action rule fires |
+| Invalid-action-burst weight | 0.3 | Weight when the invalid-action-burst rule fires |
+| Flag threshold | 0.35 | A step is flagged when its risk score reaches or exceeds this value |
+
+The weights are heuristic starting points. They are not learned from data, and the risk score is not a calibrated probability.
+
+Repeated action and repeated unsuccessful action can describe overlapping behaviour. The current Layer 1 design avoids simply adding both weights together for the same behaviour; it uses the larger weight for that shared group. Invalid-action-burst evidence is treated as a separate group.
+
+The current Layer 1 implementation/configuration must be described with the following distinction:
+
+- T10 supplies the repeated-action rule.
+- T19 supplies repeated-unsuccessful-action and invalid-action-burst rules.
+- T20 has a working standalone stagnation rule, but the current T21 scoring configuration does not assign stagnation a weight or include it in the aggregate score.
+- SIG-02, SIG-03, and SIG-06 have extracted features but do not currently have separate alert rules in the configuration.
+- SIG-08 and SIG-10 remain semantic Layer 2 candidates.
+
+The Layer 1 score and its thresholds require evaluation on annotated pilot trajectories. They must not be presented as validated probabilities or proof of episode failure.
 
 ## 8. Open points for team review
 
-1. All thresholds (K, K_o, K_u, W_s, W, and any SIG-02 threshold) need pilot data and belong to T10/T19. Nothing is validated.
-2. The no-effect message list for SIG-04 and SIG-05 has to be confirmed on real ALFWorld observations.
-3. How `task_input`, `initial_observation` and `max_steps` reach a monitor, since they sit in the summary line (T12 loader owners).
-4. Whether observation text can be truncated in the log, and whether tool fields will ever be added.
-5. Convention for `parse_ok = false` steps: exclude them from behavioural signals, as described above. The team must decide whether parse failures should be measured separately as a data-quality signal or retained as TX-99 annotations. They must not automatically be counted as behavioural failures.
-6. GRAPHECTORY: the `cycle_length` contract (section SIG-02), and which of SIG-03 to SIG-07 and SIG-11 it already supplies.
-7. Whether monitors and annotators may use `thought` (supervisor/team).
+1. **Threshold calibration:** T10, T19, and T20 thresholds are provisional. Evaluate them on pilot trajectories and compare their alerts with manual annotations.
+2. **SIG-02:** Decide whether and how to use `cycle_length` in an alert rule. The feature meaning has been clarified, but the rule threshold and configuration are still missing.
+3. **SIG-03:** Decide whether a separate repeated-observation alert rule is useful and select its threshold using pilot data.
+4. **SIG-04 evidence:** Validate the no-effect message list against real ALFWorld observations. Keep no-effect evidence separate from proof of invalidity.
+5. **T15/T19 consistency:** T15's no-effect-related features and T19's rejection classification are separate calculations. Decide whether they should be harmonized or remain separate, and document the intended distinction.
+6. **SIG-05 consistency:** T15 extracts unsuccessful-action-related features, while T19 currently counts unsuccessful attempts independently. Any future integration must preserve the agreed feature contract.
+7. **SIG-06:** Decide whether action diversity should remain a supporting feature or receive its own alert rule.
+8. **T20/T21 integration:** Decide whether stagnation should be added to T21's aggregate risk score. T20 is implemented independently, but the current Layer 1 configuration does not score it.
+9. **Prefix availability:** Confirm how `task_input`, `initial_observation`, and `max_steps` are provided to a monitor during an unfinished episode.
+10. **Observation logging:** Confirm whether observations can be truncated in the stored trajectory. Truncation can affect exact observation matching and novelty calculations.
+11. **Tool fields:** Decide whether tool-call metadata will ever be added to the schema. SIG-09 cannot be calculated without it.
+12. **Parse failures:** Current rules ignore parse-failure substitutions as agent actions. The team should keep measuring them as data-quality events, such as TX-99 with note `parse_failure`, rather than treating them automatically as behavioural failures.
+13. **Thought policy:** Obtain the supervisor/team decision on whether `thought` may be used by monitors or annotators. Until then, it remains excluded.
+14. **Evaluation:** Compare rule-only and hybrid monitoring using precision, recall, F1, detection latency, remaining steps at first alert, and false alarms. Use pilot data carefully and avoid treating the current thresholds as validated.
+
