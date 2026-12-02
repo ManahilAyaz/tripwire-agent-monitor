@@ -40,6 +40,8 @@ from pathlib import Path
 
 from tripwire.trajectory.logger import load_prefix, read_jsonl
 
+REPO = Path(__file__).resolve().parents[1]
+
 # Guideline section B - fixed, not an annotator judgement call.
 OUTCOME_MAP = {
     "success": ("success", "task_completed"),
@@ -68,6 +70,26 @@ UNCERTAINTY_REASONS = {
 
 def _episode_path(raw_dir: str, episode_id: str) -> Path:
     return Path(raw_dir) / f"{episode_id}.jsonl"
+
+
+def _resolve_within(candidate: str | Path, *root_parts: str, repo: Path = REPO) -> Path | None:
+    """Resolves `candidate` and rejects anything outside <repo>/<root_parts>. Returns None if
+    rejected. The root (e.g. data/raw or data/annotations) must already exist; `candidate`
+    itself need not (a new annotation file doesn't exist yet).
+
+    In batch mode (--ids-file), `episode_id` - and so both the raw path read and the
+    annotation path written - comes from file content, not a one-off CLI argument the user
+    typed. A stray ".." entry in that file is a system boundary the same way a CLI-supplied
+    path is elsewhere in this repo (validate_logs.py, validate_annotations.py): resolve it and
+    check containment before ever opening it, rather than trusting the joined path.
+    """
+    try:
+        root = repo.joinpath(*root_parts).resolve(strict=True)
+        resolved = Path(candidate).expanduser().resolve()
+        resolved.relative_to(root)
+    except (OSError, RuntimeError, ValueError):
+        return None
+    return resolved
 
 
 def _load_summary(path: Path) -> dict | None:
@@ -395,7 +417,7 @@ def _annotate_one(raw_dir: str, episode_id: str, annotator: str, out_path: Path)
     """Interactive annotation for one episode (T25/T37). Returns a status:
 
     'written', 'already_annotated', 'unfinished_raw', 'bad_outcome', 'validation_failed',
-    or 'not_confirmed'.
+    'not_confirmed', or 'unsafe_path'.
 
     Only records what you type - it never picks a label itself. Order follows guideline
     sections A and E exactly:
@@ -417,7 +439,15 @@ def _annotate_one(raw_dir: str, episode_id: str, annotator: str, out_path: Path)
     asked whether there's another; answer yes and repeat as many times as needed, all in this
     one run. No manual editing of the output file required.
     """
-    path = _episode_path(raw_dir, episode_id)
+    path = _resolve_within(_episode_path(raw_dir, episode_id), "data", "raw")
+    if path is None:
+        print(f"{episode_id}: refusing to read outside data/raw/ - check --raw-dir and the episode id.")
+        return "unsafe_path"
+    out_path = _resolve_within(out_path, "data", "annotations")
+    if out_path is None:
+        print(f"{episode_id}: refusing to write outside data/annotations/ - check --out/--annotations-dir.")
+        return "unsafe_path"
+
     summary = _load_summary(path)
     if summary is None:
         print(f"{episode_id}: no episode_summary line - unfinished, do not annotate.")
@@ -622,8 +652,8 @@ def cmd_annotate(args: argparse.Namespace) -> None:
             continue
         print()
         status = _annotate_one(args.raw_dir, episode_id, args.annotator, annotations_dir / f"{episode_id}.jsonl")
-        if status in ("validation_failed", "not_confirmed"):
-            print(f"\nStopped at {episode_id} - re-run the same command to retry it.")
+        if status in ("validation_failed", "not_confirmed", "unsafe_path"):
+            print(f"\nStopped at {episode_id} - fix the issue (or re-run to retry) before continuing.")
             return
         # 'written', 'already_annotated', 'unfinished_raw' and 'bad_outcome' all move on.
 
@@ -778,8 +808,8 @@ def cmd_add_pattern(args: argparse.Namespace) -> None:
 def _is_scaffolded(annotations_dir: str | None, episode_id: str) -> str:
     if not annotations_dir:
         return "?"
-    path = Path(annotations_dir) / f"{episode_id}.jsonl"
-    if not path.exists():
+    path = _resolve_within(Path(annotations_dir) / f"{episode_id}.jsonl", "data", "annotations")
+    if path is None or not path.exists():
         return "no"
     return "yes" if any(r.get("record_type") == "episode_annotation" for r in read_jsonl(path)) else "no"
 
