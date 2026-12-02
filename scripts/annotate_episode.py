@@ -12,13 +12,24 @@ and per step `step`, `action`, `observation`, `parse_ok`. No `outcome`, no `thou
 `raw_action`/`mapping`/`normalized_action`/`similarity`/`admissible_actions` (not in the
 annotator's allowed field list either).
 
-Usage:
-    python scripts/annotate_episode.py list --first ep_0001 --last ep_0014 --out data/annotations/pilot/kashmala.jsonl
+Usage (pilot batch, contiguous range, T25):
+    python scripts/annotate_episode.py list --first ep_0001 --last ep_0014 --annotations-dir data/annotations/kashmala
     python scripts/annotate_episode.py pass1 ep_0003
     python scripts/annotate_episode.py pass2 ep_0003
-    python scripts/annotate_episode.py scaffold ep_0003 --annotator K1 --out data/annotations/pilot/kashmala.jsonl
-    python scripts/annotate_episode.py annotate ep_0003 --annotator K1 --out data/annotations/pilot/kashmala.jsonl
-    python scripts/annotate_episode.py add-pattern ep_0003 --annotator K1 --out data/annotations/pilot/kashmala.jsonl
+    python scripts/annotate_episode.py scaffold ep_0003 --annotator kashmala --out data/annotations/kashmala/ep_0003.jsonl
+    python scripts/annotate_episode.py annotate ep_0003 --annotator kashmala --out data/annotations/kashmala/ep_0003.jsonl
+    python scripts/annotate_episode.py add-pattern ep_0003 --annotator kashmala --out data/annotations/kashmala/ep_0003.jsonl
+
+Usage (full-corpus sample, scattered IDs, T37):
+    python scripts/annotate_episode.py --raw-dir data/raw/full list --ids-file data/splits/annotation_sample/kashmala_ids.txt --annotations-dir data/annotations/kashmala
+    python scripts/annotate_episode.py --raw-dir data/raw/full annotate ep_0002 --annotator kashmala --out data/annotations/kashmala/ep_0002.jsonl
+
+    # Or run the whole batch in one sitting - after each episode is written, it moves
+    # straight on to the next not-yet-annotated episode in the file, in order, until done:
+    python scripts/annotate_episode.py --raw-dir data/raw/full annotate --ids-file data/splits/annotation_sample/kashmala_ids.txt --annotations-dir data/annotations/kashmala --annotator kashmala
+
+One annotation file per episode, per guideline section I:
+data/annotations/<annotator>/<episode_id>.jsonl.
 """
 
 from __future__ import annotations
@@ -28,6 +39,8 @@ import json
 from pathlib import Path
 
 from tripwire.trajectory.logger import load_prefix, read_jsonl
+
+REPO = Path(__file__).resolve().parents[1]
 
 # Guideline section B - fixed, not an annotator judgement call.
 OUTCOME_MAP = {
@@ -57,6 +70,26 @@ UNCERTAINTY_REASONS = {
 
 def _episode_path(raw_dir: str, episode_id: str) -> Path:
     return Path(raw_dir) / f"{episode_id}.jsonl"
+
+
+def _resolve_within(candidate: str | Path, *root_parts: str, repo: Path = REPO) -> Path | None:
+    """Resolves `candidate` and rejects anything outside <repo>/<root_parts>. Returns None if
+    rejected. The root (e.g. data/raw or data/annotations) must already exist; `candidate`
+    itself need not (a new annotation file doesn't exist yet).
+
+    In batch mode (--ids-file), `episode_id` - and so both the raw path read and the
+    annotation path written - comes from file content, not a one-off CLI argument the user
+    typed. A stray ".." entry in that file is a system boundary the same way a CLI-supplied
+    path is elsewhere in this repo (validate_logs.py, validate_annotations.py): resolve it and
+    check containment before ever opening it, rather than trusting the joined path.
+    """
+    try:
+        root = repo.joinpath(*root_parts).resolve(strict=True)
+        resolved = Path(candidate).expanduser().resolve()
+        resolved.relative_to(root)
+    except (OSError, RuntimeError, ValueError):
+        return None
+    return resolved
 
 
 def _load_summary(path: Path) -> dict | None:
@@ -380,8 +413,11 @@ def _validate(
     return errors
 
 
-def cmd_annotate(args: argparse.Namespace) -> None:
-    """Interactive annotation for one episode (T25/T37).
+def _annotate_one(raw_dir: str, episode_id: str, annotator: str, out_path: Path) -> str:
+    """Interactive annotation for one episode (T25/T37). Returns a status:
+
+    'written', 'already_annotated', 'unfinished_raw', 'bad_outcome', 'validation_failed',
+    'not_confirmed', or 'unsafe_path'.
 
     Only records what you type - it never picks a label itself. Order follows guideline
     sections A and E exactly:
@@ -401,35 +437,39 @@ def cmd_annotate(args: argparse.Namespace) -> None:
     Supports multiple distinct patterns per episode (e.g. an earlier recovered pattern plus
     a separate later failure pattern, guideline section F rule 4) - after each pattern you're
     asked whether there's another; answer yes and repeat as many times as needed, all in this
-    one run. No manual editing of --out required.
+    one run. No manual editing of the output file required.
     """
-    path = _episode_path(args.raw_dir, args.episode_id)
+    path = _resolve_within(_episode_path(raw_dir, episode_id), "data", "raw")
+    if path is None:
+        print(f"{episode_id}: refusing to read outside data/raw/ - check --raw-dir and the episode id.")
+        return "unsafe_path"
+    out_path = _resolve_within(out_path, "data", "annotations")
+    if out_path is None:
+        print(f"{episode_id}: refusing to write outside data/annotations/ - check --out/--annotations-dir.")
+        return "unsafe_path"
+
     summary = _load_summary(path)
     if summary is None:
-        print(f"{args.episode_id}: no episode_summary line - unfinished, do not annotate.")
-        return
+        print(f"{episode_id}: no episode_summary line - unfinished, do not annotate.")
+        return "unfinished_raw"
 
-    out_path = Path(args.out)
     if out_path.exists():
         existing = read_jsonl(out_path)
-        if any(
-            r.get("record_type") == "episode_annotation" and r.get("episode_id") == args.episode_id
-            for r in existing
-        ):
-            print(f"{args.episode_id}: already annotated in {out_path} - not overwriting.")
+        if any(r.get("record_type") == "episode_annotation" and r.get("episode_id") == episode_id for r in existing):
+            print(f"{episode_id}: already annotated in {out_path} - not overwriting.")
             print("Edit the file by hand if you need to redo this episode.")
-            return
+            return "already_annotated"
 
     raw_outcome = summary["outcome"]
     if raw_outcome not in OUTCOME_MAP:
-        print(f"{args.episode_id}: raw outcome {raw_outcome!r} is not a valid schema value.")
+        print(f"{episode_id}: raw outcome {raw_outcome!r} is not a valid schema value.")
         print("Stop - report this to the logger owner instead of annotating it.")
-        return
+        return "bad_outcome"
 
     prefix = load_prefix(path, k=10**9)
     existing_steps = {step["step"] for step in prefix["steps"]}
 
-    print(f"=== {args.episode_id} - PASS 1 (outcome hidden) ===")
+    print(f"=== {episode_id} - PASS 1 (outcome hidden) ===")
     _print_pass1(prefix)
     print()
 
@@ -446,7 +486,7 @@ def cmd_annotate(args: argparse.Namespace) -> None:
 
     print()
     episode_label, termination_reason = OUTCOME_MAP[raw_outcome]
-    print(f"=== {args.episode_id} - PASS 2 (outcome revealed) ===")
+    print(f"=== {episode_id} - PASS 2 (outcome revealed) ===")
     print(f"raw_outcome: {raw_outcome}")
     print(f"episode_label: {episode_label}")
     print(f"termination_reason: {termination_reason}")
@@ -514,7 +554,7 @@ def cmd_annotate(args: argparse.Namespace) -> None:
         print("Validation failed - nothing written. Fix and re-run:")
         for e in errors:
             print(f"  - {e}")
-        return
+        return "validation_failed"
 
     # Step 4: show the derived result and confirm before writing.
     print()
@@ -540,13 +580,13 @@ def cmd_annotate(args: argparse.Namespace) -> None:
 
     if not _ask_yes_no("Confirm and write? (y/n): "):
         print("Not written - nothing saved. Re-run to try again.")
-        return
+        return "not_confirmed"
 
     episode_record = {
         "record_type": "episode_annotation",
         "guideline_version": "1.1",
-        "episode_id": args.episode_id,
-        "annotator": args.annotator,
+        "episode_id": episode_id,
+        "annotator": annotator,
         "raw_outcome": raw_outcome,
         "episode_label": episode_label,
         "termination_reason": termination_reason,
@@ -560,15 +600,15 @@ def cmd_annotate(args: argparse.Namespace) -> None:
         pid = pattern["pattern_id"]
         for step in pattern_suspicious[pid]:
             step_records.append(
-                _step_record(args.episode_id, args.annotator, step, "suspicious", pattern["category_id"], pid, None)
+                _step_record(episode_id, annotator, step, "suspicious", pattern["category_id"], pid, None)
             )
         for step in pattern_failure_related[pid]:
             step_records.append(
-                _step_record(args.episode_id, args.annotator, step, "failure_related", pattern["category_id"], pid, None)
+                _step_record(episode_id, annotator, step, "failure_related", pattern["category_id"], pid, None)
             )
     for step in sorted(uncertain):
         step_records.append(
-            _step_record(args.episode_id, args.annotator, step, "uncertain", uncertain_category, None, uncertainty_reason)
+            _step_record(episode_id, annotator, step, "uncertain", uncertain_category, None, uncertainty_reason)
         )
 
     out_path.parent.mkdir(parents=True, exist_ok=True)
@@ -579,6 +619,45 @@ def cmd_annotate(args: argparse.Namespace) -> None:
 
     print()
     print(f"Wrote 1 episode_annotation + {len(step_records)} step_annotation line(s) to {out_path}")
+    return "written"
+
+
+def cmd_annotate(args: argparse.Namespace) -> None:
+    """Dispatches to `_annotate_one`: either one given episode, or a whole --ids-file batch.
+
+    With --ids-file: after each episode is written, automatically moves on to the next
+    not-yet-annotated episode in the file, in order, until the batch is done, a raw/outcome
+    problem is hit (skipped, with a warning), or an episode is left unwritten (validation
+    failed, or you declined to confirm) - then it stops there so you can fix or retry that
+    one instead of silently skipping past it.
+    """
+    if not args.ids_file:
+        if not args.episode_id or not args.out:
+            raise SystemExit("annotate needs either an episode_id and --out, or --ids-file and --annotations-dir")
+        _annotate_one(args.raw_dir, args.episode_id, args.annotator, Path(args.out))
+        return
+
+    if not args.annotations_dir:
+        raise SystemExit("--ids-file needs --annotations-dir (one output file per episode is written there)")
+    annotations_dir = Path(args.annotations_dir)
+    ids = Path(args.ids_file).read_text(encoding="utf-8").split()
+
+    start = ids.index(args.episode_id) if args.episode_id else 0
+    queue = ids[start:]
+    remaining = sum(1 for i in queue if _is_scaffolded(str(annotations_dir), i) != "yes")
+    print(f"{remaining} episode(s) left to annotate in {args.ids_file}")
+
+    for episode_id in queue:
+        if _is_scaffolded(str(annotations_dir), episode_id) == "yes":
+            continue
+        print()
+        status = _annotate_one(args.raw_dir, episode_id, args.annotator, annotations_dir / f"{episode_id}.jsonl")
+        if status in ("validation_failed", "not_confirmed", "unsafe_path"):
+            print(f"\nStopped at {episode_id} - fix the issue (or re-run to retry) before continuing.")
+            return
+        # 'written', 'already_annotated', 'unfinished_raw' and 'bad_outcome' all move on.
+
+    print("\nAll episodes in the batch are annotated (or skipped as unfinished/invalid).")
 
 
 def cmd_add_pattern(args: argparse.Namespace) -> None:
@@ -726,21 +805,26 @@ def cmd_add_pattern(args: argparse.Namespace) -> None:
     print(f"Added pattern {pattern_id} ({len(new_step_records)} step_annotation line(s)) to {out_path}")
 
 
-def cmd_list(args: argparse.Namespace) -> None:
-    first_n = int(args.first.split("_")[1])
-    last_n = int(args.last.split("_")[1])
-    width = len(args.first.split("_")[1])
+def _is_scaffolded(annotations_dir: str | None, episode_id: str) -> str:
+    if not annotations_dir:
+        return "?"
+    path = _resolve_within(Path(annotations_dir) / f"{episode_id}.jsonl", "data", "annotations")
+    if path is None or not path.exists():
+        return "no"
+    return "yes" if any(r.get("record_type") == "episode_annotation" for r in read_jsonl(path)) else "no"
 
-    already_scaffolded: set[str] = set()
-    out_path = Path(args.out) if args.out else None
-    if out_path and out_path.exists():
-        for r in read_jsonl(out_path):
-            if r.get("record_type") == "episode_annotation":
-                already_scaffolded.add(r["episode_id"])
+
+def cmd_list(args: argparse.Namespace) -> None:
+    if args.ids_file:
+        episode_ids = [line for line in Path(args.ids_file).read_text(encoding="utf-8").split()]
+    else:
+        first_n = int(args.first.split("_")[1])
+        last_n = int(args.last.split("_")[1])
+        width = len(args.first.split("_")[1])
+        episode_ids = [f"ep_{n:0{width}d}" for n in range(first_n, last_n + 1)]
 
     print(f"{'episode_id':<12} {'steps':>5}  {'raw_outcome':<10} {'scaffolded'}")
-    for n in range(first_n, last_n + 1):
-        episode_id = f"ep_{n:0{width}d}"
+    for episode_id in episode_ids:
         path = _episode_path(args.raw_dir, episode_id)
         if not path.exists():
             print(f"{episode_id:<12} {'-':>5}  {'MISSING FILE':<10}")
@@ -749,7 +833,7 @@ def cmd_list(args: argparse.Namespace) -> None:
         if summary is None:
             print(f"{episode_id:<12} {'-':>5}  {'UNFINISHED':<10}")
             continue
-        done = "yes" if episode_id in already_scaffolded else "no"
+        done = _is_scaffolded(args.annotations_dir, episode_id)
         print(f"{episode_id:<12} {summary['num_steps']:>5}  {summary['outcome']:<10} {done}")
 
 
@@ -768,29 +852,45 @@ def main() -> None:
 
     sc = sub.add_parser("scaffold", help="append a skeleton episode_annotation record")
     sc.add_argument("episode_id")
-    sc.add_argument("--annotator", required=True, help="your annotator ID, e.g. K1")
-    sc.add_argument("--out", required=True, help="e.g. data/annotations/pilot/kashmala.jsonl")
+    sc.add_argument("--annotator", required=True, help="your annotator ID, e.g. kashmala")
+    sc.add_argument("--out", required=True, help="e.g. data/annotations/kashmala/ep_0003.jsonl")
     sc.set_defaults(func=cmd_scaffold)
 
-    an = sub.add_parser("annotate", help="interactively annotate one episode end to end")
-    an.add_argument("episode_id")
-    an.add_argument("--annotator", required=True, help="your annotator ID, e.g. K1")
-    an.add_argument("--out", required=True, help="e.g. data/annotations/pilot/kashmala.jsonl")
+    an = sub.add_parser("annotate", help="interactively annotate one episode, or a whole --ids-file batch")
+    an.add_argument(
+        "episode_id",
+        nargs="?",
+        default=None,
+        help="omit with --ids-file to start from the first not-yet-annotated episode in it",
+    )
+    an.add_argument("--annotator", required=True, help="your annotator ID, e.g. kashmala")
+    an.add_argument("--out", default=None, help="single-episode mode: e.g. data/annotations/kashmala/ep_0003.jsonl")
+    an.add_argument("--ids-file", default=None, help="batch mode: file of episode IDs, one per line")
+    an.add_argument(
+        "--annotations-dir",
+        default=None,
+        help="batch mode: e.g. data/annotations/kashmala - one output file per episode is written there",
+    )
     an.set_defaults(func=cmd_annotate)
 
     ap = sub.add_parser("add-pattern", help="add one more pattern to an episode already annotated once")
     ap.add_argument("episode_id")
-    ap.add_argument("--annotator", required=True, help="your annotator ID, e.g. K1")
-    ap.add_argument("--out", required=True, help="e.g. data/annotations/pilot/kashmala.jsonl")
+    ap.add_argument("--annotator", required=True, help="your annotator ID, e.g. kashmala")
+    ap.add_argument("--out", required=True, help="e.g. data/annotations/kashmala/ep_0003.jsonl")
     ap.set_defaults(func=cmd_add_pattern)
 
-    ls = sub.add_parser("list", help="show progress across a range of episode IDs")
-    ls.add_argument("--first", required=True, help="e.g. ep_0001")
-    ls.add_argument("--last", required=True, help="e.g. ep_0014")
-    ls.add_argument("--out", default=None, help="annotation file to check for already-scaffolded episodes")
+    ls = sub.add_parser("list", help="show progress across a range of episode IDs, or an --ids-file list")
+    ls.add_argument("--first", help="e.g. ep_0001 (with --last; ignored if --ids-file is given)")
+    ls.add_argument("--last", help="e.g. ep_0014 (with --first; ignored if --ids-file is given)")
+    ls.add_argument("--ids-file", default=None, help="file of episode IDs, one per line, e.g. a sample batch")
+    ls.add_argument(
+        "--annotations-dir", default=None, help="e.g. data/annotations/kashmala, to check which episodes are done"
+    )
     ls.set_defaults(func=cmd_list)
 
     args = parser.parse_args()
+    if args.cmd == "list" and not args.ids_file and not (args.first and args.last):
+        parser.error("list needs either --ids-file or both --first and --last")
     args.func(args)
 
 
