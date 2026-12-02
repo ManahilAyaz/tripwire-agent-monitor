@@ -29,6 +29,8 @@ import sys
 from collections import Counter
 from pathlib import Path
 
+REPO = Path(__file__).resolve().parents[1]
+
 STEP_KEYS = {
     "type", "episode_id", "step", "timestamp", "thought", "action", "observation",
     "parse_ok", "retry_count", "raw_action", "mapping", "normalized_action",
@@ -46,10 +48,24 @@ def _is_int(v) -> bool:
     return isinstance(v, int) and not isinstance(v, bool)
 
 
-def validate_file(path: str | Path) -> tuple[list[str], str | None]:
+def validate_file(path: str | Path, repo: Path = REPO) -> tuple[list[str], str | None]:
     """Return (problems, outcome). `outcome` is None when the file is unfinished or unreadable -
-    the problems list explains why; it is not also counted in any outcome split."""
-    path = Path(path)
+    the problems list explains why; it is not also counted in any outcome split.
+
+    `repo` is only ever overridden by tests (a fake repo root under tmp_path), so they can
+    exercise the data/raw containment check below without touching the real repository."""
+    try:
+        raw_root = (Path(repo) / "data" / "raw").resolve(strict=True)
+        path = Path(path).resolve(strict=True)
+        # Reject paths outside data/raw - a CLI argument is a system boundary, same as
+        # scripts/validate_annotations.py's check for data/annotations.
+        path.relative_to(raw_root)
+    except (OSError, RuntimeError, ValueError):
+        return [f"{Path(path).name}: path must be an existing file inside data/raw"], None
+
+    if not path.is_file() or path.suffix.lower() != ".jsonl":
+        return [f"{path.name}: expected an existing JSONL file"], None
+
     errors: list[str] = []
 
     def err(msg: str) -> None:
@@ -126,7 +142,7 @@ def main(argv: list[str] | None = None) -> int:
     outcomes: Counter = Counter()
     unfinished = 0
     for path in paths:
-        errors, outcome = validate_file(path)
+        errors, outcome = validate_file(path, repo=REPO)
         print(f"{'OK     ' if not errors else 'PROBLEM'} {path}")
         problems += errors
         if outcome is None:
