@@ -101,6 +101,31 @@ def test_run_episode_success_records_steps_and_outcome():
     assert summary.model == "llama3.1:8b"
 
 
+def test_run_episode_calls_on_step_after_every_step_with_the_step_dict():
+    """T26: the live Layer 1 hook attaches here via `on_step`."""
+    seen = []
+    run_episode(
+        reset_fn=_fake_reset(),
+        step_fn=_scripted_step(
+            ("You see a mug.", False, False),
+            ("You picked up the mug.", True, True),
+        ),
+        llm_call=_scripted_llm(
+            "Thought: look around\nAction: look",
+            "Thought: take it\nAction: take mug 1",
+        ),
+        episode_id="ep_0001",
+        model="llama3.1:8b",
+        max_steps=5,
+        on_step=seen.append,
+    )
+
+    assert [record["step"] for record in seen] == [1, 2]
+    assert seen[0]["type"] == "step"
+    assert seen[0]["episode_id"] == "ep_0001"
+    assert "outcome" not in seen[0]  # on_step never sees anything summary-only
+
+
 def test_run_episode_done_without_win_is_failure():
     steps, summary = run_episode(
         reset_fn=_fake_reset(),

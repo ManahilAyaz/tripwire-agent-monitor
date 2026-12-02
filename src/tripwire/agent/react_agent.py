@@ -216,6 +216,7 @@ def run_episode(
     backoff_base_seconds: float = 1.0,
     backoff_max_seconds: float = 30.0,
     history_window_steps: int = 10,
+    on_step: Callable[[dict], None] | None = None,
 ) -> tuple[list[StepRecord], EpisodeSummaryRecord]:
     """Run one episode and return (steps, summary) — pure data, no filesystem writes.
 
@@ -239,6 +240,12 @@ def run_episode(
     this, the full episode history gets resent every step, so a 30-step episode's token usage
     grows roughly with the triangular sum of its own length — two such episodes were enough to
     exhaust Groq's 200K-tokens/day free-tier budget for qwen/qwen3.8-27b outright.
+
+    `on_step` (T26), if given, is called with each step's record as a dict (`StepRecord.to_dict()`)
+    right after it's appended to `steps` - this is the live Layer 1 hook's attachment point
+    (`runner.live_hook.LiveLayer1Hook.on_step`), so a monitor can score the episode step by
+    step while it's still running instead of only after `run_episode` returns. It never sees
+    `outcome`, since the episode hasn't ended yet.
     """
     start_timestamp = _now_iso()
     try:
@@ -351,6 +358,8 @@ def run_episode(
                 admissible_actions=current_admissible_commands,
             )
         )
+        if on_step is not None:
+            on_step(steps[-1].to_dict())
         messages.append({"role": "assistant", "content": reply})
         messages.append(
             {
