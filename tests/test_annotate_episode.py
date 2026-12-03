@@ -1,6 +1,9 @@
+import argparse
 import json
 import os
 import sys
+
+import pytest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "scripts"))
 import annotate_episode as ae  # noqa: E402
@@ -17,10 +20,10 @@ SUMMARY = {
 }
 
 
-def _fake_repo(tmp_path, episode_id="ep_test01"):
-    """A fake repo root (tmp_path) with one finished raw episode under data/raw/full/, and
+def _fake_repo(tmp_path, episode_id="ep_test01", corpus="full"):
+    """A fake repo root (tmp_path) with one finished raw episode under data/raw/<corpus>/, and
     an (empty) data/annotations/ dir - the containment check's root must already exist."""
-    raw_dir = tmp_path / "data" / "raw" / "full"
+    raw_dir = tmp_path / "data" / "raw" / corpus
     raw_dir.mkdir(parents=True, exist_ok=True)
     path = raw_dir / f"{episode_id}.jsonl"
     rows = [{**STEP, "episode_id": episode_id}, {**SUMMARY, "episode_id": episode_id}]
@@ -92,3 +95,78 @@ def test_is_scaffolded_returns_no_for_a_traversal_episode_id_instead_of_reading_
     annotations_dir = tmp_path / "data" / "annotations" / "kashmala"
 
     assert ae._is_scaffolded(str(annotations_dir), "../../../secret") == "no"
+
+
+# Pilot and full-corpus episodes reuse the same ep_0001.. numbering (confirmed on the real
+# corpus: data/raw/pilot/ep_0002.jsonl and data/raw/full/ep_0002.jsonl are different episodes
+# with the same id). The old flat data/annotations/<annotator>/<episode_id>.jsonl layout let a
+# pilot annotation silently stand in as "already annotated" for the unrelated full-corpus
+# episode of the same id - this is what actually happened to the T37 sample's ep_0002/0008/0014.
+# _check_corpus_matches and its call sites below are the fix: --out/--annotations-dir must
+# encode which corpus (pilot/full) they're for, matching --raw-dir, or the write is refused.
+
+
+def test_check_corpus_matches_accepts_a_matching_corpus(tmp_path):
+    out_dir = tmp_path / "data" / "annotations" / "kashmala" / "full"
+    assert ae._check_corpus_matches(out_dir, "data/raw/full") is None
+
+
+def test_check_corpus_matches_rejects_a_mismatched_corpus(tmp_path):
+    out_dir = tmp_path / "data" / "annotations" / "kashmala" / "pilot"
+    error = ae._check_corpus_matches(out_dir, "data/raw/full")
+    assert error is not None
+    assert "full" in error
+
+
+def test_annotate_one_refuses_when_out_dir_corpus_does_not_match_raw_dir(tmp_path, monkeypatch):
+    monkeypatch.setattr(ae, "REPO", tmp_path)
+    raw_dir = _fake_repo(tmp_path, corpus="full")
+    mismatched_out = tmp_path / "data" / "annotations" / "kashmala" / "pilot" / "ep_test01.jsonl"
+
+    status = ae._annotate_one(str(raw_dir), "ep_test01", "kashmala", mismatched_out)
+
+    assert status == "unsafe_path"
+    assert not mismatched_out.exists()
+
+
+def test_annotate_one_accepts_a_matching_corpus_out_dir(tmp_path, monkeypatch):
+    """Confirms the new check doesn't block the correct, matching layout - it should get past
+    every path check and reach the first interactive prompt (which then fails because pytest
+    captures stdin; that's fine, it proves the corpus check wasn't what stopped it)."""
+    monkeypatch.setattr(ae, "REPO", tmp_path)
+    raw_dir = _fake_repo(tmp_path, corpus="full")
+    matching_out = tmp_path / "data" / "annotations" / "kashmala" / "full" / "ep_test01.jsonl"
+
+    with pytest.raises(OSError):
+        ae._annotate_one(str(raw_dir), "ep_test01", "kashmala", matching_out)
+
+
+def test_cmd_scaffold_refuses_when_out_dir_corpus_does_not_match_raw_dir(tmp_path, capsys):
+    raw_dir = _fake_repo(tmp_path, corpus="full")
+    mismatched_out = tmp_path / "data" / "annotations" / "kashmala" / "pilot" / "ep_test01.jsonl"
+    args = argparse.Namespace(
+        raw_dir=str(raw_dir), episode_id="ep_test01", annotator="kashmala", out=str(mismatched_out),
+    )
+
+    ae.cmd_scaffold(args)
+
+    assert not mismatched_out.exists()
+    assert "full" in capsys.readouterr().out
+
+
+def test_cmd_annotate_batch_mode_refuses_a_mismatched_annotations_dir(tmp_path, monkeypatch):
+    monkeypatch.setattr(ae, "REPO", tmp_path)
+    raw_dir = _fake_repo(tmp_path, corpus="full")
+    ids_file = tmp_path / "ids.txt"
+    ids_file.write_text("ep_test01\n", encoding="utf-8")
+    mismatched_dir = tmp_path / "data" / "annotations" / "kashmala" / "pilot"
+    args = argparse.Namespace(
+        raw_dir=str(raw_dir), episode_id=None, annotator="kashmala", out=None,
+        ids_file=str(ids_file), annotations_dir=str(mismatched_dir),
+    )
+
+    with pytest.raises(SystemExit) as exc_info:
+        ae.cmd_annotate(args)
+
+    assert "full" in str(exc_info.value)
+    assert not mismatched_dir.exists()

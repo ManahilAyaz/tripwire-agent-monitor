@@ -13,23 +13,28 @@ and per step `step`, `action`, `observation`, `parse_ok`. No `outcome`, no `thou
 annotator's allowed field list either).
 
 Usage (pilot batch, contiguous range, T25):
-    python scripts/annotate_episode.py list --first ep_0001 --last ep_0014 --annotations-dir data/annotations/kashmala
+    python scripts/annotate_episode.py list --first ep_0001 --last ep_0014 --annotations-dir data/annotations/kashmala/pilot
     python scripts/annotate_episode.py pass1 ep_0003
     python scripts/annotate_episode.py pass2 ep_0003
-    python scripts/annotate_episode.py scaffold ep_0003 --annotator kashmala --out data/annotations/kashmala/ep_0003.jsonl
-    python scripts/annotate_episode.py annotate ep_0003 --annotator kashmala --out data/annotations/kashmala/ep_0003.jsonl
-    python scripts/annotate_episode.py add-pattern ep_0003 --annotator kashmala --out data/annotations/kashmala/ep_0003.jsonl
+    python scripts/annotate_episode.py scaffold ep_0003 --annotator kashmala --out data/annotations/kashmala/pilot/ep_0003.jsonl
+    python scripts/annotate_episode.py annotate ep_0003 --annotator kashmala --out data/annotations/kashmala/pilot/ep_0003.jsonl
+    python scripts/annotate_episode.py add-pattern ep_0003 --annotator kashmala --out data/annotations/kashmala/pilot/ep_0003.jsonl
 
 Usage (full-corpus sample, scattered IDs, T37):
-    python scripts/annotate_episode.py --raw-dir data/raw/full list --ids-file data/splits/annotation_sample/kashmala_ids.txt --annotations-dir data/annotations/kashmala
-    python scripts/annotate_episode.py --raw-dir data/raw/full annotate ep_0002 --annotator kashmala --out data/annotations/kashmala/ep_0002.jsonl
+    python scripts/annotate_episode.py --raw-dir data/raw/full list --ids-file data/splits/annotation_sample/kashmala_ids.txt --annotations-dir data/annotations/kashmala/full
+    python scripts/annotate_episode.py --raw-dir data/raw/full annotate ep_0002 --annotator kashmala --out data/annotations/kashmala/full/ep_0002.jsonl
 
     # Or run the whole batch in one sitting - after each episode is written, it moves
     # straight on to the next not-yet-annotated episode in the file, in order, until done:
-    python scripts/annotate_episode.py --raw-dir data/raw/full annotate --ids-file data/splits/annotation_sample/kashmala_ids.txt --annotations-dir data/annotations/kashmala --annotator kashmala
+    python scripts/annotate_episode.py --raw-dir data/raw/full annotate --ids-file data/splits/annotation_sample/kashmala_ids.txt --annotations-dir data/annotations/kashmala/full --annotator kashmala
 
 One annotation file per episode, per guideline section I:
-data/annotations/<annotator>/<episode_id>.jsonl.
+data/annotations/<annotator>/<pilot|full>/<episode_id>.jsonl.
+
+Pilot (ep_0001..ep_0040) and full-corpus (ep_0001..ep_0283) episodes reuse the same id
+numbering but are different trajectories - --out/--annotations-dir MUST end in .../pilot/ or
+.../full/ matching --raw-dir (checked and refused otherwise, see _check_corpus_matches), or
+an episode already annotated in one corpus silently looks "already done" for the other.
 """
 
 from __future__ import annotations
@@ -70,6 +75,34 @@ UNCERTAINTY_REASONS = {
 
 def _episode_path(raw_dir: str, episode_id: str) -> Path:
     return Path(raw_dir) / f"{episode_id}.jsonl"
+
+
+def _corpus_from_raw_dir(raw_dir: str) -> str:
+    """The data/raw/<corpus> segment (pilot or full) --raw-dir points at."""
+    return Path(raw_dir).name
+
+
+def _check_corpus_matches(out_dir: Path, raw_dir: str) -> str | None:
+    """Returns an error message, or None if `out_dir` (the annotation file's parent
+    directory) ends in the same pilot/full segment as --raw-dir.
+
+    Pilot and full-corpus episodes reuse the same ep_0001.. numbering (confirmed:
+    data/raw/pilot/ep_0002.jsonl and data/raw/full/ep_0002.jsonl are different trajectories
+    with the same id). An annotation output path that doesn't encode which corpus it's for
+    can silently collide with an unrelated episode of the same id already annotated from the
+    other corpus - which is exactly what happened to the T37 full-corpus sample's ep_0002/
+    ep_0008/ep_0014: they already existed from T25's pilot batch, so the old flat
+    data/annotations/<annotator>/<episode_id>.jsonl layout made the "already annotated?"
+    check skip them instead of annotating the (different) full-corpus episode. The fix is
+    the nested layout this checks for: data/annotations/<annotator>/<pilot|full>/<episode_id>.jsonl.
+    """
+    corpus = _corpus_from_raw_dir(raw_dir)
+    if out_dir.name != corpus:
+        return (
+            f"--out/--annotations-dir must end in .../{corpus}/, matching --raw-dir {raw_dir!r} "
+            f"(got .../{out_dir.name}/) - use data/annotations/<annotator>/{corpus}/<episode_id>.jsonl"
+        )
+    return None
 
 
 def _resolve_within(candidate: str | Path, *root_parts: str, repo: Path = REPO) -> Path | None:
@@ -160,6 +193,10 @@ def cmd_scaffold(args: argparse.Namespace) -> None:
     episode_label, termination_reason = OUTCOME_MAP[raw_outcome]
 
     out_path = Path(args.out)
+    corpus_error = _check_corpus_matches(out_path.parent, args.raw_dir)
+    if corpus_error:
+        print(f"{args.episode_id}: {corpus_error}")
+        return
     out_path.parent.mkdir(parents=True, exist_ok=True)
     if out_path.exists():
         existing = read_jsonl(out_path)
@@ -439,13 +476,17 @@ def _annotate_one(raw_dir: str, episode_id: str, annotator: str, out_path: Path)
     asked whether there's another; answer yes and repeat as many times as needed, all in this
     one run. No manual editing of the output file required.
     """
-    path = _resolve_within(_episode_path(raw_dir, episode_id), "data", "raw")
+    path = _resolve_within(_episode_path(raw_dir, episode_id), "data", "raw", repo=REPO)
     if path is None:
         print(f"{episode_id}: refusing to read outside data/raw/ - check --raw-dir and the episode id.")
         return "unsafe_path"
-    out_path = _resolve_within(out_path, "data", "annotations")
+    out_path = _resolve_within(out_path, "data", "annotations", repo=REPO)
     if out_path is None:
         print(f"{episode_id}: refusing to write outside data/annotations/ - check --out/--annotations-dir.")
+        return "unsafe_path"
+    corpus_error = _check_corpus_matches(out_path.parent, raw_dir)
+    if corpus_error:
+        print(f"{episode_id}: {corpus_error}")
         return "unsafe_path"
 
     summary = _load_summary(path)
@@ -640,6 +681,9 @@ def cmd_annotate(args: argparse.Namespace) -> None:
     if not args.annotations_dir:
         raise SystemExit("--ids-file needs --annotations-dir (one output file per episode is written there)")
     annotations_dir = Path(args.annotations_dir)
+    corpus_error = _check_corpus_matches(annotations_dir, args.raw_dir)
+    if corpus_error:
+        raise SystemExit(corpus_error)
     ids = Path(args.ids_file).read_text(encoding="utf-8").split()
 
     start = ids.index(args.episode_id) if args.episode_id else 0
@@ -674,6 +718,10 @@ def cmd_add_pattern(args: argparse.Namespace) -> None:
         return
 
     out_path = Path(args.out)
+    corpus_error = _check_corpus_matches(out_path.parent, args.raw_dir)
+    if corpus_error:
+        print(f"{args.episode_id}: {corpus_error}")
+        return
     if not out_path.exists():
         print(f"{out_path} doesn't exist yet - nothing to add a pattern to. Use `annotate` first.")
         return
@@ -808,7 +856,7 @@ def cmd_add_pattern(args: argparse.Namespace) -> None:
 def _is_scaffolded(annotations_dir: str | None, episode_id: str) -> str:
     if not annotations_dir:
         return "?"
-    path = _resolve_within(Path(annotations_dir) / f"{episode_id}.jsonl", "data", "annotations")
+    path = _resolve_within(Path(annotations_dir) / f"{episode_id}.jsonl", "data", "annotations", repo=REPO)
     if path is None or not path.exists():
         return "no"
     return "yes" if any(r.get("record_type") == "episode_annotation" for r in read_jsonl(path)) else "no"
@@ -853,7 +901,7 @@ def main() -> None:
     sc = sub.add_parser("scaffold", help="append a skeleton episode_annotation record")
     sc.add_argument("episode_id")
     sc.add_argument("--annotator", required=True, help="your annotator ID, e.g. kashmala")
-    sc.add_argument("--out", required=True, help="e.g. data/annotations/kashmala/ep_0003.jsonl")
+    sc.add_argument("--out", required=True, help="e.g. data/annotations/kashmala/pilot/ep_0003.jsonl - must match --raw-dir's pilot/full")
     sc.set_defaults(func=cmd_scaffold)
 
     an = sub.add_parser("annotate", help="interactively annotate one episode, or a whole --ids-file batch")
@@ -864,19 +912,19 @@ def main() -> None:
         help="omit with --ids-file to start from the first not-yet-annotated episode in it",
     )
     an.add_argument("--annotator", required=True, help="your annotator ID, e.g. kashmala")
-    an.add_argument("--out", default=None, help="single-episode mode: e.g. data/annotations/kashmala/ep_0003.jsonl")
+    an.add_argument("--out", default=None, help="single-episode mode: e.g. data/annotations/kashmala/pilot/ep_0003.jsonl - must match --raw-dir's pilot/full")
     an.add_argument("--ids-file", default=None, help="batch mode: file of episode IDs, one per line")
     an.add_argument(
         "--annotations-dir",
         default=None,
-        help="batch mode: e.g. data/annotations/kashmala - one output file per episode is written there",
+        help="batch mode: e.g. data/annotations/kashmala/full - must match --raw-dir's pilot/full; one output file per episode is written there",
     )
     an.set_defaults(func=cmd_annotate)
 
     ap = sub.add_parser("add-pattern", help="add one more pattern to an episode already annotated once")
     ap.add_argument("episode_id")
     ap.add_argument("--annotator", required=True, help="your annotator ID, e.g. kashmala")
-    ap.add_argument("--out", required=True, help="e.g. data/annotations/kashmala/ep_0003.jsonl")
+    ap.add_argument("--out", required=True, help="e.g. data/annotations/kashmala/pilot/ep_0003.jsonl - must match --raw-dir's pilot/full")
     ap.set_defaults(func=cmd_add_pattern)
 
     ls = sub.add_parser("list", help="show progress across a range of episode IDs, or an --ids-file list")
@@ -884,7 +932,8 @@ def main() -> None:
     ls.add_argument("--last", help="e.g. ep_0014 (with --first; ignored if --ids-file is given)")
     ls.add_argument("--ids-file", default=None, help="file of episode IDs, one per line, e.g. a sample batch")
     ls.add_argument(
-        "--annotations-dir", default=None, help="e.g. data/annotations/kashmala, to check which episodes are done"
+        "--annotations-dir", default=None,
+        help="e.g. data/annotations/kashmala/full, to check which episodes are done there",
     )
     ls.set_defaults(func=cmd_list)
 
