@@ -119,7 +119,7 @@ def _invalid(raw: str, error: str, meta: dict) -> MonitorVerdict:
 def parse_verdict(raw: str, last_step: int, meta: dict) -> MonitorVerdict:
     """Validate a model reply. `meta` = model, prompt_version, retry_count, latency_s, prefix_len."""
     text = raw.strip()
-    text = re.sub(r"^(?:```(?:json)?\s*)|(?:\s*```$)", "", text).strip()
+    text = re.sub(r"(?:^```(?:json)?\s*)|(?:\s*```$)", "", text).strip()
     try:
         obj = json.loads(text)
     except json.JSONDecodeError:
