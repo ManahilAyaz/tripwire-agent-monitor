@@ -12,3 +12,13 @@ trigger:
   cooldown_steps: 5
   max_calls_per_episode: 10
   periodic_every_steps: 5
+
+
+# --- T30: how Layer 1 and Layer 2 are fused into one risk score and an alarm. PROVISIONAL, NOT calibrated.
+# T35/T38 must tune these on the calibration split only, never on the test split.
+fusion:
+  alarm_threshold: 0.5         # hybrid: alarm when the fused risk reaches this
+  llm_only_threshold: 0.6      # llm_only: alarm when the verdict score reaches this (0.6 = going_wrong with confidence >= 3)
+  l2_weight: 1.0               # how much a going_wrong verdict counts (0..1)
+  on_track_discount: 0.5       # how much a confident on_track verdict lowers Layer 1 risk (0..1)
+  verdict_ttl_steps: 5         # a Layer 2 verdict is used for this many steps after it was made
