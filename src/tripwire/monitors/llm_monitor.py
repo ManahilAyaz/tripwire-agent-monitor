@@ -10,6 +10,7 @@ also `valid=False`. Prefix leaks are rejected before any model call.
 """
 from __future__ import annotations
 
+import dataclasses
 import json
 import os
 import re
@@ -26,6 +27,7 @@ ROOT = Path(__file__).resolve().parents[3]
 CATEGORIES = ("TX-01", "TX-02", "TX-03", "TX-04", "TX-05", "TX-06", "TX-07", "TX-08", "TX-99")
 VERDICTS = ("on_track", "going_wrong")
 MAX_REASON_CHARS = 300
+OTHER_SECTIONS = ("trigger", "fusion")
 
 
 @dataclass(frozen=True)
@@ -41,7 +43,8 @@ class LLMMonitorConfig:
 def load_llm_monitor_config(path: str | Path | None = None) -> LLMMonitorConfig:
     p = Path(path) if path else ROOT / "configs" / "llm_monitor.yaml"
     data = yaml.safe_load(p.read_text(encoding="utf-8")) or {}
-    unknown = set(data) - set(LLMMonitorConfig.__dataclass_fields__)
+    data = {k: v for k, v in data.items() if k not in OTHER_SECTIONS}   # read by trigger.py / fusion.py
+    unknown = set(data) - {f.name for f in dataclasses.fields(LLMMonitorConfig)}
     if unknown:
         raise ValueError(f"unknown keys in {p.name}: {sorted(unknown)}")
     cfg = LLMMonitorConfig(**data)
