@@ -3,6 +3,7 @@
 Usage (repository root, after `pip install -e .`):
     python scripts/validate_annotations.py                       # every file under data/annotations/*/ (not adjudicated/)
     python scripts/validate_annotations.py data/annotations/aqsa/ep_0015.jsonl
+    python scripts/validate_annotations.py data/annotations/full/aqsa/ep_0010.jsonl   # full-corpus annotations
 
 It only reads files. It checks structure and the guideline rules (labels, outcome mapping,
 first defensible failure point, recovery, uncertain reasons) and that every annotated step
@@ -33,12 +34,11 @@ def _is_int(v):
     return isinstance(v, int) and not isinstance(v, bool)
 
 
-def find_raw(episode_id: str, repo: Path):
-    for folder in ("pilot", "full"):
-        candidate = repo / "data" / "raw" / folder / f"{episode_id}.jsonl"
-        if candidate.is_file():
-            return candidate
-    return None
+def find_raw(episode_id: str, repo: Path, prefer_full: bool = False):
+    """Find the raw episode in the specified corpus without cross-corpus fallback."""
+    folder = "full" if prefer_full else "pilot"
+    candidate = repo / "data" / "raw" / folder / f"{episode_id}.jsonl"
+    return candidate if candidate.is_file() else None
 
 
 def validate_file(path: Path, repo: Path = REPO) -> list:
@@ -79,14 +79,40 @@ def validate_file(path: Path, repo: Path = REPO) -> list:
         err(f"episode_id {episode_id!r} does not match the file name")
     if head.get("guideline_version") != "1.1":
         err("guideline_version must be '1.1'")
-    if head.get("annotator") != path.parent.name and path.parent.name != "adjudicated":
-        err(f"annotator {head.get('annotator')!r} does not match the folder {path.parent.name!r}")
+    relative_parts = path.relative_to(annotation_root).parts
+
+    if "adjudicated" in relative_parts:
+        expected_annotator = None
+    else:
+        corpus_positions = [
+            i for i, part in enumerate(relative_parts[:-1])
+            if part in {"full", "pilot"}
+        ]
+
+        if corpus_positions:
+            corpus_index = corpus_positions[-1]
+
+            if corpus_index > 0:
+                expected_annotator = relative_parts[corpus_index - 1]
+            elif corpus_index + 1 < len(relative_parts) - 1:
+                expected_annotator = relative_parts[corpus_index + 1]
+            else:
+                expected_annotator = path.parent.name
+        else:
+            expected_annotator = path.parent.name
+
+    if expected_annotator is not None and head.get("annotator") != expected_annotator:
+        err(
+            f"annotator {head.get('annotator')!r} does not match "
+            f"the expected annotator {expected_annotator!r}"
+        )
     if not isinstance(head.get("all_steps_reviewed"), bool):
         err("all_steps_reviewed must be true or false")
     if not isinstance(head.get("notes"), str):
         err("notes must be text")
 
-    raw_path = find_raw(str(episode_id), repo)
+    prefer_full = "full" in path.relative_to(annotation_root).parts
+    raw_path = find_raw(str(episode_id), repo, prefer_full=prefer_full)
     raw_steps, raw_outcome = {}, None
     if raw_path is None:
         err("raw episode file not found under data/raw/pilot or data/raw/full")
@@ -203,7 +229,10 @@ def main(argv=None) -> int:
     args = [Path(a) for a in (argv if argv is not None else sys.argv[1:])]
     if not args:
         base = REPO / "data" / "annotations"
-        args = sorted(p for p in base.glob("*/ep_*.jsonl") if p.parent.name != "adjudicated") if base.is_dir() else []
+        args = sorted(
+            p for p in base.rglob("ep_*.jsonl")
+            if p.parent.name != "adjudicated"
+        ) if base.is_dir() else []
     if not args:
         print("No annotation files found.")
         return 1
