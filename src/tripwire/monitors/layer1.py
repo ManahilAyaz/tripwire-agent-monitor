@@ -85,9 +85,9 @@ class Layer1Config:
         if (
             isinstance(self.flag_threshold, bool)
             or not isinstance(self.flag_threshold, (int, float))
-            or not 0 <= self.flag_threshold <= 1
+            or not 0 < self.flag_threshold <= 1
         ):
-            raise ValueError("flag_threshold must be a number between 0 and 1")
+            raise ValueError("flag_threshold must be a number in (0, 1]; 0 would flag every step")
         object.__setattr__(self, "flag_threshold", float(self.flag_threshold))
         object.__setattr__(self, "weights", _validate_weights(self.weights))
         if not isinstance(self.repeated_action, RepeatedActionConfig):
@@ -209,18 +209,30 @@ class Layer1Result:
     ignored_steps: tuple = ()
     gaps: tuple = ()
     rule_status: Mapping[str, str] = field(default_factory=dict)
-    stagnation_unavailable: tuple = ()
+    stagnation_unavailable_rows: tuple = ()
     score_note: str = (
-        "Rules in the same group use the maximum weight; independent groups are combined using noisy-OR."
+        "Heuristic, uncalibrated score (not a probability of failure): rules in the same group use "
+        "the maximum weight; independent groups are combined using noisy-OR."
     )
 
     @property
-    def flagged_steps(self) -> tuple:
+    def stagnation_unavailable(self) -> bool:
+        """True when the stagnation rule could not run at all (see ``rule_status``)."""
+        return str(self.rule_status.get(STAGNATION_RULE_ID, "")).startswith(STAGNATION_UNAVAILABLE)
+
+    @property
+    def flagged_risks(self) -> tuple:
+        """The StepRisk objects whose flag is True."""
         return tuple(item for item in self.steps if item.flag)
 
     @property
+    def flagged_steps(self) -> tuple:
+        """Step numbers (ints) of flagged steps, ascending. Matches ``to_dict()['flagged_steps']``."""
+        return tuple(item.step for item in self.flagged_risks)
+
+    @property
     def first_flag_step(self) -> Optional[int]:
-        return min((item.step for item in self.flagged_steps), default=None)
+        return min(self.flagged_steps, default=None)
 
     @property
     def max_risk_score(self) -> float:
@@ -242,7 +254,7 @@ class Layer1Result:
             "max_risk_score": self.max_risk_score,
             "first_flag_step": self.first_flag_step,
             "steps": [item.to_dict() for item in self.steps],
-            "flagged_steps": [item.step for item in self.flagged_steps],
+            "flagged_steps": list(self.flagged_steps),
             "skipped": [
                 {"record_index": item.record_index, "step": item.step, "reason": item.reason}
                 for item in self.skipped
@@ -250,13 +262,14 @@ class Layer1Result:
             "ignored_steps": list(self.ignored_steps),
             "gaps": [list(pair) for pair in self.gaps],
             "rule_status": dict(self.rule_status),
-            "stagnation_unavailable": [
+            "stagnation_unavailable": self.stagnation_unavailable,
+            "stagnation_unavailable_rows": [
                 {
                     "record_index": item.record_index,
                     "step": item.step,
                     "reason": item.reason,
                 }
-                for item in self.stagnation_unavailable
+                for item in self.stagnation_unavailable_rows
             ],
             "score_note": self.score_note,
         }
@@ -282,6 +295,9 @@ def _valid_agent_step_records(records: Iterable) -> list:
             continue
         if "is_think" in record and not isinstance(record["is_think"], bool):
             continue
+        action = record.get("action")
+        if not isinstance(action, str) or not action.strip():
+            continue  # T10/T19 skip blank or missing actions, so they are not scored here either
         result.append(record)
     return result
 
@@ -411,7 +427,7 @@ def evaluate(
                 risk_score=score,
                 fired_rules=fired,
                 evidence=tuple(
-                    message
+                    f"{rule_id}: {message}"
                     for rule_id in RULE_IDS
                     for message in evidence_at.get(step_number, {}).get(rule_id, ())
                 ),
@@ -433,7 +449,7 @@ def evaluate(
         ignored_steps=tuple(sorted(ignored)),
         gaps=gaps,
         rule_status=status,
-        stagnation_unavailable=stagnation_unavailable,
+        stagnation_unavailable_rows=stagnation_unavailable,
     )
 
 

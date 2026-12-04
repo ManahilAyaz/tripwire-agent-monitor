@@ -530,17 +530,20 @@ class TestStagnation:
         assert GROUP_OF["stagnation"] == "no_progress"
 
     def test_repeated_observation_triggers_stagnation_at_threshold(self, install_fake_extractor):
+        # Alternate two different actions so T10 (repeated_action) does not also fire.
         records = [
-            step(i, "look", observation="same room")
+            step(i, "look" if i % 2 else "inventory", observation="same room")
             for i in range(1, 14)
         ]
 
         result = evaluate(records)
         scores = by_step(result)
 
-        assert scores[10].fired_rules == ("stagnation",)
-        assert scores[10].risk_score == pytest.approx(0.3)
+        # The first observation counts as new (stagnation_length 0), so step n has length n-1
+        # and the default threshold of 10 is first reached at step 11, not step 10.
+        assert scores[10].fired_rules == ()
         assert scores[11].fired_rules == ("stagnation",)
+        assert scores[11].risk_score == pytest.approx(0.3)
         assert scores[12].fired_rules == ("stagnation",)
         assert scores[13].fired_rules == ("stagnation",)
 
@@ -550,7 +553,7 @@ class TestStagnation:
         )
 
         records = [
-            step(i, "look", observation="same room")
+            step(i, "look" if i % 2 else "inventory", observation="same room")
             for i in range(1, 9)
         ]
 
@@ -595,11 +598,9 @@ class TestStagnation:
         assert s11.risk_score == pytest.approx(0.58)
 
     def test_stagnation_unavailable_when_extractor_missing(self, monkeypatch):
-        monkeypatch.delitem(
-            sys.modules,
-            "tripwire.signals.extractor",
-            raising=False,
-        )
+        # T15 now exists in the repo, so deleting the sys.modules entry would just re-import it.
+        # A None entry makes `from tripwire.signals.extractor import ...` raise ImportError.
+        monkeypatch.setitem(sys.modules, "tripwire.signals.extractor", None)
 
         result = evaluate([look(1)])
 
@@ -742,7 +743,9 @@ class TestRecordHandling:
         assert result.ignored_steps == (2, 4)
         assert result.skipped == ()
 
-    def test_parse_failure_is_skipped_and_breaks_t10_run(self, install_fake_extractor):
+    def test_parse_failure_is_skipped_and_does_not_break_t10_run(self, install_fake_extractor):
+        # T10's documented contract (tests/test_rules.py::TestParseFailures): a parse failure is
+        # ignored and does not interrupt a run, so looks at steps 1, 2 and 4 are the 3rd identical action.
         result = evaluate([
             look(1),
             look(2),
@@ -750,7 +753,7 @@ class TestRecordHandling:
             look(4),
         ])
 
-        assert result.flagged_steps == ()
+        assert result.flagged_steps == (4,)
         assert [s.step for s in result.steps] == [1, 2, 4]
         assert len(result.skipped) == 1
         assert result.skipped[0].record_index == 2
