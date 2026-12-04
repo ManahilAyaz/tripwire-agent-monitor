@@ -1,0 +1,8 @@
+# configs/llm_monitor.yaml : Layer 2 (LLM semantic monitor). Owner: Manahil.
+# Trigger settings (when Layer 2 is called) are added by T29. Nothing here is validated on data yet.
+model: gemini-2.5-flash        # CHECK the current free-tier model names in Google AI Studio before the first real run
+prompt_version: v1             # file: configs/prompts/llm_monitor_<version>.txt
+temperature: 0.0
+max_output_tokens: 1024        # generous: some Gemini models count hidden "thinking" tokens against this limit
+max_retries: 5                 # 429 / 5xx only, exponential backoff (reuses call_with_retry from agent/groq_client.py)
+include_thought: false         # the agent's `thought` stays hidden from monitors until the team/supervisor decide
