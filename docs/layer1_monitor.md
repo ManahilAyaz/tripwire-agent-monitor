@@ -102,7 +102,7 @@ Examples:
 - T20 stagnation alone: 0.3
 - T10 repetition + T20 stagnation: 0.58
 - Same-action repetition group + rejected-actions group: 0.72
-- All three groups firing: 0.79
+- All three groups firing: 0.804
 
 This score is a manually designed heuristic, not a probability of failure. The weights and threshold are provisional and have not been calibrated.
 
