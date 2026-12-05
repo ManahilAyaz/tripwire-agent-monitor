@@ -42,6 +42,14 @@ def _print_step(record: dict, fused: FusedStep) -> None:
         f"  step {record['step']:>3} | {what:<42} | obs: {obs:<42} | "
         f"risk={fused.risk:0.2f}{' [' + ', '.join(tags) + ']' if tags else ''}"
     )
+    if fused.called_llm:
+        v = fused.verdict
+        if v is None or not v.valid:
+            error = v.error if v is not None else "no verdict returned"
+            print(f"           -> Layer 2 call FAILED: {_short(error or '', 90)}")
+        else:
+            print(f"           -> Layer 2 verdict: going_wrong={v.going_wrong} "
+                  f"confidence={v.confidence} category={v.category} reason={_short(v.reason or '', 70)!r}")
     if fused.alarm and fused.category:
         print(f"           -> Tripwire thinks this is {fused.category} starting around step "
               f"{fused.predicted_failure_step}")
