@@ -92,7 +92,7 @@ The independent group scores are combined using noisy-OR:
 
 `risk = 1 - product(1 - group_score)`
 
-The default flag threshold is 0.35. A step is flagged when its risk score is greater than or equal to this threshold.
+The default flag threshold is 0.30. A step is flagged when its risk score is greater than or equal to this threshold.
 
 Examples:
 
@@ -114,7 +114,7 @@ The provisional defaults are stored in `configs/rules.yaml`.
 - T19 repeated-unsuccessful-action threshold: 3
 - T19 invalid-action-burst threshold: 3 within a window of 5
 - T20 stagnation threshold: 10
-- Layer 1 flag threshold: 0.35
+- Layer 1 flag threshold: 0.30
 - Layer 1 weights: 0.4, 0.6, 0.3, and 0.3 respectively for the four rules
 
 All thresholds and weights are provisional. They were chosen by reasoning and are not calibrated detection parameters.
