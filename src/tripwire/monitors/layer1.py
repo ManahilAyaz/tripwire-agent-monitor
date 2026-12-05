@@ -37,7 +37,7 @@ RULE_IDS = (
 STAGNATION_RULE_ID = "stagnation"
 STAGNATION_UNAVAILABLE = "unavailable"
 
-DEFAULT_FLAG_THRESHOLD = 0.35
+DEFAULT_FLAG_THRESHOLD = 0.30
 DEFAULT_WEIGHTS = {
     "repeated_action": 0.4,
     "repeated_unsuccessful_action": 0.6,
