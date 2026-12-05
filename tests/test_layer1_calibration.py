@@ -201,14 +201,19 @@ def test_calibration_split_counts_at_configured_threshold():
     assert sum(e.is_failure for e in eps) == 103 and sum(not e.is_failure for e in eps) == 33
     cfg = load_config()
     r = evaluate_threshold(eps, equivalent_interval(cfg.flag_threshold, cfg.weights)[1])
-    assert (r["tp"], r["fn"], r["fp"], r["tn"]) == (93, 10, 8, 25)
+    assert (r["tp"], r["fn"], r["fp"], r["tn"]) == (99, 4, 10, 23)
 
 
-def test_script_writes_results_and_selects_nothing(tmp_path):
+def test_script_writes_results_and_selects_threshold(tmp_path):
     if not REAL:
         pytest.skip("project data not present")
     import calibrate_layer1
+
     assert calibrate_layer1.main(["--out-dir", str(tmp_path)]) == 0
+
     out = json.loads((tmp_path / "t35_layer1_calibration.json").read_text())
-    assert out["selected_threshold"] is None and out["test_split_used"] is False
+
+    assert out["selected_threshold"] == 0.3
+    assert out["selection_criterion"]["minimum"] == 0.85
+    assert out["test_split_used"] is False
     assert (tmp_path / "t35_layer1_thresholds.csv").exists()
