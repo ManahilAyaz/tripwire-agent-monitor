@@ -37,6 +37,7 @@ from typing import Iterable, Sequence
 from tripwire.eval.metrics import clopper_pearson
 from tripwire.monitors.fusion import FusionConfig, TripwireMonitor, load_fusion_config, replay
 from tripwire.monitors.llm_monitor import LLMMonitor, LLMMonitorConfig, load_llm_monitor_config
+from tripwire.paths import resolve_config_path
 from tripwire.trajectory.logger import read_jsonl
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -79,7 +80,8 @@ class _ReplayLLM:
 
 
 def read_ids(path: str | Path) -> list[str]:
-    ids = [ln.strip() for ln in Path(path).read_text(encoding="utf-8").splitlines() if ln.strip()]
+    resolved = resolve_config_path(path)
+    ids = [ln.strip() for ln in resolved.read_text(encoding="utf-8").splitlines() if ln.strip()]
     if len(ids) != len(set(ids)):
         raise CalibrationError(f"{path}: duplicate ids")
     return ids

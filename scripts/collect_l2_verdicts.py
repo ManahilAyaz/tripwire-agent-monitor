@@ -37,6 +37,7 @@ from dotenv import load_dotenv  # noqa: E402
 
 from tripwire.monitors.fusion import TripwireMonitor, replay  # noqa: E402
 from tripwire.monitors.llm_monitor import LLMMonitor, load_llm_monitor_config, make_gemini_llm  # noqa: E402
+from tripwire.paths import resolve_config_path, resolve_input_dir, resolve_output_file  # noqa: E402
 from tripwire.trajectory.logger import read_jsonl  # noqa: E402
 
 RAW_DIR = ROOT / "data" / "raw" / "full"
@@ -46,8 +47,9 @@ OUT = ROOT / "results" / "calibration" / "l2_verdicts_hybrid.jsonl"
 FAILURE_OUTCOMES = ("failure", "max_steps")
 
 
-def read_ids(path: Path) -> list[str]:
-    return [ln.strip() for ln in path.read_text(encoding="utf-8").splitlines() if ln.strip()]
+def read_ids(path: str | Path) -> list[str]:
+    resolved = resolve_config_path(path)
+    return [ln.strip() for ln in resolved.read_text(encoding="utf-8").splitlines() if ln.strip()]
 
 
 def load_episode(episode_id: str, raw_dir: Path) -> tuple[str | None, str | None, list[dict], str]:
@@ -60,16 +62,19 @@ def load_episode(episode_id: str, raw_dir: Path) -> tuple[str | None, str | None
     return summary.get("task_input"), summary.get("initial_observation"), steps, summary["outcome"]
 
 
-def already_done(out_path: Path) -> set[str]:
-    if not out_path.exists():
+def already_done(out_path: str | Path) -> set[str]:
+    resolved = resolve_output_file(out_path)
+    if not resolved.exists():
         return set()
-    return {json.loads(line)["episode_id"] for line in out_path.read_text(encoding="utf-8").splitlines() if line.strip()}
+    return {json.loads(line)["episode_id"] for line in resolved.read_text(encoding="utf-8").splitlines() if line.strip()}
 
 
-def collect(calibration_ids: list[str], raw_dir: Path, out_path: Path, sleep_between_episodes: float = 0.0) -> dict:
+def collect(calibration_ids: list[str], raw_dir: str | Path, out_path: str | Path,
+            sleep_between_episodes: float = 0.0) -> dict:
     """Run hybrid replay over every calibration episode not already in `out_path`, appending real verdicts."""
+    raw_dir = resolve_input_dir(raw_dir)
+    out_path = resolve_output_file(out_path)
     done = already_done(out_path)
-    out_path.parent.mkdir(parents=True, exist_ok=True)
 
     config = load_llm_monitor_config()
     n_episodes, n_calls, n_valid, n_api_failures = 0, 0, 0, 0
@@ -120,15 +125,15 @@ def main() -> None:
 
     load_dotenv()
 
-    calibration_ids = read_ids(Path(args.calibration_ids))
-    test_ids = set(read_ids(Path(args.test_ids)))
+    calibration_ids = read_ids(args.calibration_ids)
+    test_ids = set(read_ids(args.test_ids))
     leaked = sorted(set(calibration_ids) & test_ids)
     if leaked:
         raise ValueError(f"calibration ids also in test split (leakage): {leaked[:5]}")
 
     print(f"collecting real Layer 2 verdicts for {len(calibration_ids)} calibration episodes "
           f"-> {args.out}")
-    stats = collect(calibration_ids, Path(args.raw_dir), Path(args.out), args.sleep_between_episodes)
+    stats = collect(calibration_ids, args.raw_dir, args.out, args.sleep_between_episodes)
     print(f"\ndone: {stats['n_episodes']} episodes, {stats['n_calls']} real Layer 2 calls "
           f"({stats['n_valid']} valid, {stats['n_api_failures']} API failures after retries)")
 

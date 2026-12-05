@@ -21,6 +21,7 @@ from pathlib import Path
 from tripwire.eval.hybrid_calibration import (RAW_DIR, ROOT, VERDICT_LOG, load_verdict_log, min_detectable_bounds,
                                               read_ids, score_split, threshold_candidates, threshold_table)
 from tripwire.monitors.fusion import load_fusion_config
+from tripwire.paths import resolve_output_dir
 
 
 def _fmt(x):
@@ -71,8 +72,7 @@ def main(argv=None) -> int:
         "episodes": [{"episode_id": e.episode_id, "outcome": e.outcome, "max_risk": e.max_risk,
                       "n_layer2_calls": e.n_calls} for e in eps],
     }
-    out_dir = Path(a.out_dir)
-    out_dir.mkdir(parents=True, exist_ok=True)
+    out_dir = resolve_output_dir(a.out_dir)
     (out_dir / "t35_hybrid_calibration.json").write_text(json.dumps(out, indent=2) + "\n", encoding="utf-8")
     with (out_dir / "t35_hybrid_thresholds.csv").open("w", newline="", encoding="utf-8") as f:
         w = csv.writer(f)
