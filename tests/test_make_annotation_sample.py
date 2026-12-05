@@ -2,7 +2,7 @@ import os
 import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "scripts"))
-from make_annotation_sample import make_annotation_sample  # noqa: E402
+from make_annotation_sample import make_annotation_sample, make_overlap_sample  # noqa: E402
 
 
 def _summaries(success_ids, failure_ids):
@@ -77,3 +77,68 @@ def test_sample_only_draws_from_the_given_test_ids():
 
     all_ids = {i for ids in batches.values() for i in ids}
     assert "ep_cal99" not in all_ids
+
+
+def _overlap_summaries_and_batches():
+    """Three batches shaped like the real annotation_sample split: ~20 failure, ~6-7 success each."""
+    summaries = {}
+    batches = {}
+    for annotator, start in (("manahil", 0), ("aqsa", 100), ("kashmala", 200)):
+        failure_ids = [f"ep_{annotator}_f{i:02d}" for i in range(20)]
+        success_ids = [f"ep_{annotator}_s{i:02d}" for i in range(7)]
+        for episode_id in failure_ids:
+            summaries[episode_id] = {"episode_id": episode_id, "outcome": "failure"}
+        for episode_id in success_ids:
+            summaries[episode_id] = {"episode_id": episode_id, "outcome": "success"}
+        batches[annotator] = failure_ids + success_ids
+    return summaries, batches
+
+
+def test_overlap_sample_excludes_reviewers_own_batch():
+    summaries, batches = _overlap_summaries_and_batches()
+    overlap_ids = make_overlap_sample(summaries, batches, reviewer="aqsa", seed=1)
+
+    assert not set(overlap_ids) & set(batches["aqsa"])
+
+
+def test_overlap_sample_draws_requested_count_per_source():
+    summaries, batches = _overlap_summaries_and_batches()
+    overlap_ids = make_overlap_sample(summaries, batches, reviewer="aqsa", n_per_source=5, seed=1)
+
+    # two other sources (manahil, kashmala), 5 each
+    assert len(overlap_ids) == 10
+    assert len(set(overlap_ids)) == 10
+    assert sum(1 for i in overlap_ids if i.startswith("ep_manahil_")) == 5
+    assert sum(1 for i in overlap_ids if i.startswith("ep_kashmala_")) == 5
+
+
+def test_overlap_sample_keeps_the_requested_failure_success_mix_per_source():
+    summaries, batches = _overlap_summaries_and_batches()
+    overlap_ids = make_overlap_sample(summaries, batches, reviewer="aqsa", n_per_source=5, seed=1)
+
+    for source in ("manahil", "kashmala"):
+        source_ids = [i for i in overlap_ids if i.startswith(f"ep_{source}_")]
+        n_failure = sum(1 for i in source_ids if summaries[i]["outcome"] == "failure")
+        assert n_failure == 4  # round(5 * 60/80) == 4
+        assert len(source_ids) - n_failure == 1
+
+
+def test_overlap_sample_is_deterministic_for_a_fixed_seed():
+    summaries, batches = _overlap_summaries_and_batches()
+
+    first = make_overlap_sample(summaries, batches, reviewer="aqsa", seed=42)
+    second = make_overlap_sample(summaries, batches, reviewer="aqsa", seed=42)
+
+    assert first == second
+
+
+def test_overlap_sample_differs_by_reviewer():
+    summaries, batches = _overlap_summaries_and_batches()
+
+    aqsa_overlap = make_overlap_sample(summaries, batches, reviewer="aqsa", seed=1)
+    manahil_overlap = make_overlap_sample(summaries, batches, reviewer="manahil", seed=1)
+
+    # each reviewer's overlap draws from the *other two* batches, never their own
+    assert set(aqsa_overlap) <= set(batches["manahil"]) | set(batches["kashmala"])
+    assert set(manahil_overlap) <= set(batches["aqsa"]) | set(batches["kashmala"])
+    assert aqsa_overlap != manahil_overlap
