@@ -1,6 +1,11 @@
 # configs/llm_monitor.yaml : Layer 2 (LLM semantic monitor). Owner: Manahil.
 # Trigger settings (when Layer 2 is called) are added by T29. Nothing here is validated on data yet.
-model: gemini-2.5-flash        # CHECK the current free-tier model names in Google AI Studio before the first real run
+# model: T40 found gemini-2.5-flash 404s via google-genai's generate_content call even though it's
+# listed under client.models.list() for the key tested - some API-path/version mismatch, not a
+# missing model. Switched to the gemini-flash-latest alias (listed, meant not to 404) to unblock
+# the live demo. T38's eval run should pin an exact, deliberately-chosen model version instead of
+# riding this alias, since the eval needs to stay reproducible if the alias target changes later.
+model: gemini-flash-latest
 prompt_version: v1             # file: configs/prompts/llm_monitor_<version>.txt
 temperature: 0.0
 max_output_tokens: 1024        # generous: some Gemini models count hidden "thinking" tokens against this limit
