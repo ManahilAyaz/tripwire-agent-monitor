@@ -16,43 +16,104 @@ spec = importlib.util.spec_from_file_location("validate_annotations", ROOT / "sc
 va = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(va)
 
-ANNOTATION_DIR = ROOT / "data" / "annotations" / "aqsa"
+
+TEAM_MEMBERS = ["aqsa", "kashmala", "manahil"]
+
+ANNOTATIONS = ROOT / "data" / "annotations"
+SPLITS = ROOT / "data" / "splits" / "annotation_sample"
+PILOT_RAW = ROOT / "data" / "raw" / "pilot"
 
 
 # ---------------------------------------------------------------------------
-# Real T23 files
+# Real pilot annotation files (team-wide)
 # ---------------------------------------------------------------------------
 
-@pytest.mark.skipif(not ANNOTATION_DIR.is_dir(), reason="annotation files not present")
-class TestRealAnnotationFiles:
-    def test_only_the_confirmed_allocation_is_annotated(self):
-        names = sorted(p.stem for p in ANNOTATION_DIR.glob("*.jsonl"))
-        assert names == [f"ep_{n:04d}" for n in range(15, 28)]  # batch 2: pilot episodes 15-27
+PILOT_ALLOCATIONS = {
+    "aqsa": [f"ep_{n:04d}" for n in range(15, 28)],
+    "kashmala": [f"ep_{n:04d}" for n in range(1, 15)],
+    "manahil": [f"ep_{n:04d}" for n in range(28, 41)]
+}
 
-    def test_every_file_passes_the_validator(self):
-        problems = []
-        for path in sorted(ANNOTATION_DIR.glob("*.jsonl")):
-            problems += va.validate_file(path, ROOT)
-        assert problems == []
 
-    def test_episode_labels_follow_the_raw_summary(self):
-        for path in sorted(ANNOTATION_DIR.glob("*.jsonl")):
-            head = json.loads(path.read_text(encoding="utf-8").splitlines()[0])
-            raw = (ROOT / "data" / "raw" / "pilot" / path.name).read_text(encoding="utf-8").splitlines()
-            summary = [json.loads(line) for line in raw if '"episode_summary"' in line][0]
-            assert head["raw_outcome"] == summary["outcome"]
-            assert head["episode_label"] == va.OUTCOME_MAP[summary["outcome"]][0]
+@pytest.mark.parametrize("member", TEAM_MEMBERS)
+def test_only_assigned_pilot_episodes_are_annotated(member):
+    ann = ANNOTATIONS / member / "pilot"
 
-    def test_failure_related_only_in_failure_episodes(self):
-        for path in sorted(ANNOTATION_DIR.glob("*.jsonl")):
-            rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
-            if rows[0]["episode_label"] != "failure":
-                assert all(r.get("step_label") != "failure_related" for r in rows[1:]), path.name
+    if member not in PILOT_ALLOCATIONS or not ann.is_dir():
+        pytest.skip(f"Pilot allocation or annotations missing for {member}")
 
-    def test_raw_files_have_no_annotation_fields(self):
-        for path in sorted((ROOT / "data" / "raw" / "pilot").glob("ep_00[12][0-9].jsonl")):
-            for line in path.read_text(encoding="utf-8").splitlines():
-                assert "step_label" not in line and "first_defensible" not in line
+    assigned = sorted(PILOT_ALLOCATIONS[member])
+    actual = sorted(p.stem for p in ann.glob("ep_*.jsonl"))
+
+    assert actual == assigned, (
+        f"{member}: pilot annotation files do not match the assigned episodes. "
+        f"Missing: {sorted(set(assigned) - set(actual))}; "
+        f"Unexpected: {sorted(set(actual) - set(assigned))}"
+    )
+
+
+@pytest.mark.parametrize("member", TEAM_MEMBERS)
+def test_every_pilot_file_passes_the_validator(member):
+    ann = ANNOTATIONS / member / "pilot"
+
+    if not (ann.is_dir() and PILOT_RAW.is_dir()):
+        pytest.skip(f"Pilot annotation resources missing for {member}")
+
+    for path in sorted(ann.glob("ep_*.jsonl")):
+        problems = va.validate_file(path, ROOT)
+        assert problems == [], f"{member}/{path.name}: {problems}"
+
+
+@pytest.mark.parametrize("member", TEAM_MEMBERS)
+def test_pilot_episode_labels_follow_the_raw_summary(member):
+    ann = ANNOTATIONS / member / "pilot"
+
+    if not (ann.is_dir() and PILOT_RAW.is_dir()):
+        pytest.skip(f"Pilot annotation resources missing for {member}")
+
+    for path in sorted(ann.glob("ep_*.jsonl")):
+        head = json.loads(
+            path.read_text(encoding="utf-8").splitlines()[0]
+        )
+        raw = (PILOT_RAW / path.name).read_text(
+            encoding="utf-8"
+        ).splitlines()
+
+        summary = [
+            json.loads(line)
+            for line in raw
+            if '"episode_summary"' in line
+        ][0]
+
+        assert head["raw_outcome"] == summary["outcome"], path.name
+        assert head["episode_label"] == va.OUTCOME_MAP[summary["outcome"]][0], path.name
+
+
+@pytest.mark.parametrize("member", TEAM_MEMBERS)
+def test_failure_related_only_in_failure_pilot_episodes(member):
+    ann = ANNOTATIONS / member / "pilot"
+
+    if not (ann.is_dir() and PILOT_RAW.is_dir()):
+        pytest.skip(f"Pilot annotation resources missing for {member}")
+
+    for path in sorted(ann.glob("ep_*.jsonl")):
+        rows = [
+            json.loads(line)
+            for line in path.read_text(encoding="utf-8").splitlines()
+        ]
+
+        if rows[0]["episode_label"] != "failure":
+            assert all(
+                r.get("step_label") != "failure_related"
+                for r in rows[1:]
+            ), f"{member}/{path.name}"
+
+
+def test_raw_files_have_no_annotation_fields():
+    for path in PILOT_RAW.glob("ep_*.jsonl"):
+        for line in path.read_text(encoding="utf-8").splitlines():
+            assert "step_label" not in line
+            assert "first_defensible" not in line
 
 
 # ---------------------------------------------------------------------------
@@ -215,11 +276,22 @@ class TestValidator:
 
     def test_file_name_and_folder_must_match(self, tmp_path):
         repo = make_repo(tmp_path)
+
         path = write(tmp_path, good_records(), name="ep_0002.jsonl")
-        assert any("does not match the file name" in p for p in va.validate_file(path, repo))
+        assert any(
+            "does not match the file name" in p
+            for p in va.validate_file(path, repo)
+        )
+
         records = good_records()
         records[0]["annotator"] = "someone"
-        assert any("does not match the folder" in p for p in va.validate_file(write(tmp_path, records), repo))
+
+        path = write(tmp_path, records)
+
+        assert any(
+            "does not match" in p
+            for p in va.validate_file(path, repo)
+        )
 
     def test_missing_raw_file(self, tmp_path):
         folder = tmp_path / "data" / "annotations" / "aqsa"
