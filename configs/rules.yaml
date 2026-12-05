@@ -37,7 +37,7 @@ stagnation:
 
 # T21: Layer 1 risk scoring
 layer1:
-  flag_threshold: 0.35
+  flag_threshold: 0.30
   weights:
     repeated_action: 0.4
     repeated_unsuccessful_action: 0.6
