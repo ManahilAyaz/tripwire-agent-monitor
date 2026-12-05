@@ -20,10 +20,13 @@ trigger:
   periodic_every_steps: 5
 
 
-# --- T30: how Layer 1 and Layer 2 are fused into one risk score and an alarm. PROVISIONAL, NOT calibrated.
-# T35/T38 must tune these on the calibration split only, never on the test split.
+# --- T30: how Layer 1 and Layer 2 are fused into one risk score and an alarm.
+# alarm_threshold is CALIBRATED (T35, docs/t35_hybrid_calibration.md section 6): the proposal's
+# <=10% false-alarm target (95% CP) is infeasible with only 33 calibration successes, so the fallback
+# rule (maximize Youden's J, ties within 0.01 broken toward the higher threshold) was applied instead.
+# llm_only_threshold is still PROVISIONAL, NOT calibrated - T35's llm_only collection is in progress.
 fusion:
-  alarm_threshold: 0.5         # hybrid: alarm when the fused risk reaches this
+  alarm_threshold: 0.920       # hybrid: alarm when the fused risk reaches this
   llm_only_threshold: 0.6      # llm_only: alarm when the verdict score reaches this (0.6 = going_wrong with confidence >= 3)
   l2_weight: 1.0               # how much a going_wrong verdict counts (0..1)
   on_track_discount: 0.5       # how much a confident on_track verdict lowers Layer 1 risk (0..1)

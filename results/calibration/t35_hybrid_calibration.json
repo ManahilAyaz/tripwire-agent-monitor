@@ -12,7 +12,7 @@
     "on_track_discount": 0.5,
     "verdict_ttl_steps": 5
   },
-  "configured_alarm_threshold": 0.5,
+  "configured_alarm_threshold": 0.92,
   "configured_threshold_behaves_as_level": 0.92,
   "achieved_risk_levels": [
     0.3,
@@ -24,8 +24,19 @@
     "recall_lower_if_all_failures_flagged": 0.9648193824256598,
     "false_alarm_upper_if_zero_false_alarms": 0.10576281007457927
   },
-  "selected_threshold": null,
-  "selection_note": "No target false-alarm rate, recall target or bound is specified in the repo, so no threshold is selected. All choices are listed in `thresholds`.",
+  "proposal_target": {
+    "metric": "false_alarm_rate",
+    "max": 0.1,
+    "confidence": "95% CP",
+    "feasible": false
+  },
+  "selection_criterion": {
+    "metric": "Youden's J (recall - false_alarm_rate)",
+    "rule": "maximize; ties within 0.01 of the max broken toward the higher threshold",
+    "reason": "proposal's <=10% false-alarm (95% CP) target is infeasible at this split size (best case is ~10.6%), so this fallback was used instead"
+  },
+  "selected_threshold": 0.92,
+  "selection_note": "Selected threshold 0.920 by Youden's J (recall 0.903 [CP 0.829, 0.952], false-alarm rate 0.242 [CP 0.111, 0.423]). See docs/t35_hybrid_calibration.md section 6 for the full reasoning and why 0.944 is dominated by this choice.",
   "thresholds": [
     {
       "threshold": 0.3,

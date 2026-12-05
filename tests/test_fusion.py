@@ -77,7 +77,7 @@ def test_fusion_config_validation_and_real_file(tmp_path):
         with pytest.raises(ValueError):
             FusionConfig(**kw)
     real = load_fusion_config()
-    assert real.alarm_threshold == 0.5 and real.verdict_ttl_steps == 5
+    assert real.alarm_threshold == 0.92 and real.verdict_ttl_steps == 5  # T35: calibrated, see t35_hybrid_calibration.md
     p = tmp_path / "c.yaml"
     p.write_text("fusion:\n  bogus: 1\n")
     with pytest.raises(ValueError):
@@ -97,8 +97,10 @@ def test_rule_only_matches_layer1_and_needs_no_llm():
 
 
 def test_hybrid_calls_layer2_when_flagged_and_alarms_on_going_wrong():
+    # mechanism test (trigger timing, not a specific calibrated threshold): use CFG's default alarm_threshold
+    # explicitly rather than whatever's live in configs/llm_monitor.yaml (T35 calibrated that to 0.92).
     llm = Spy(WRONG)
-    m = TripwireMonitor("hybrid", llm_monitor=llm, task_input="goal", initial_observation="room")
+    m = TripwireMonitor("hybrid", llm_monitor=llm, fusion_config=CFG, task_input="goal", initial_observation="room")
     out = replay(m, repeated(6))
     first = evaluate(repeated(6)).first_flag_step
     assert m.first_alarm_step == first and out[first - 1].called_llm and out[first - 1].trigger_reason == "flagged"
@@ -215,11 +217,12 @@ def test_real_episodes_rule_only_equals_layer1_first_flag():
 
 @pytest.mark.skipif(not PILOT, reason="pilot data not present")
 def test_real_episodes_hybrid_only_calls_when_flagged_and_obeys_cooldown():
+    # mechanism test, same reason as above: explicit CFG, not the live (T35-calibrated) config.
     total_calls = 0
     for f in PILOT:
         steps, init, task = load(f)
         llm = Spy(WRONG)
-        m = TripwireMonitor("hybrid", llm_monitor=llm, task_input=task, initial_observation=init)
+        m = TripwireMonitor("hybrid", llm_monitor=llm, fusion_config=CFG, task_input=task, initial_observation=init)
         out = replay(m, steps)
         called = [o for o in out if o.called_llm]
         assert all(o.l1_flag for o in called) and len(called) <= 10

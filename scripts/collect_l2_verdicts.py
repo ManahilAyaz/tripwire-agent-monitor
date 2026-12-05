@@ -1,11 +1,15 @@
-"""T35 (continued): collect real Layer 2 (Gemini) verdicts for the calibration split's hybrid-trigger steps.
+"""T35 (continued): collect real Layer 2 (Gemini) verdicts for the calibration split, for either Layer 2
+trigger mode - hybrid (on_flag) or llm_only (periodic).
 
 Layer 1's own threshold calibration (configs/rules.yaml's flag_threshold) needs no Layer 2 data - it is
-deterministic from the step log. But calibrating the *hybrid* fused-risk threshold (configs/llm_monitor.yaml's
-fusion.alarm_threshold) needs a real Layer 2 verdict wherever hybrid's on_flag trigger would call it, because
-fuse_hybrid() combines Layer 1's risk with a real verdict's confidence/going_wrong - there is no fused score
-without one. This script is that missing step: replay each calibration episode's already-recorded trajectory
-through TripwireMonitor(mode="hybrid") with a real Gemini-backed LLMMonitor, and log every verdict it makes.
+deterministic from the step log. But calibrating a Layer-2-dependent threshold (configs/llm_monitor.yaml's
+fusion.alarm_threshold for hybrid, fusion.llm_only_threshold for llm_only) needs a real Layer 2 verdict
+wherever that mode's trigger would call it: fuse_hybrid()/l2_score() cannot produce a score without one.
+This script is that missing step: replay each calibration episode's already-recorded trajectory through
+TripwireMonitor(mode=...) with a real Gemini-backed LLMMonitor, and log every verdict it makes. hybrid calls
+Layer 2 only when Layer 1 flags (cooldown + a call cap apply); llm_only calls every `periodic_every_steps`
+steps unconditionally and uncapped (trigger.py) - a completely different set of steps, so each mode needs
+its own run against its own output file; one verdict log cannot stand in for the other.
 
 No live ALFWorld/Ollama needed: the calibration split's episodes are already-run trajectories in data/raw/full/,
 and TripwireMonitor.replay() takes saved step lines exactly like a live run would feed them one at a time
@@ -19,7 +23,8 @@ Resumable: episodes already present in --out are skipped, so a run interrupted b
 be restarted without re-paying for calls already made. Appends, one flush per line, so a partial run is never
 silently lost.
 
-Run: python scripts/collect_l2_verdicts.py
+Run: python scripts/collect_l2_verdicts.py                    # hybrid -> l2_verdicts_hybrid.jsonl
+     python scripts/collect_l2_verdicts.py --mode llm_only     # llm_only -> l2_verdicts_llm_only.jsonl
 """
 from __future__ import annotations
 
@@ -43,7 +48,10 @@ from tripwire.trajectory.logger import read_jsonl  # noqa: E402
 RAW_DIR = ROOT / "data" / "raw" / "full"
 CALIBRATION_IDS = ROOT / "data" / "splits" / "calibration_ids.txt"
 TEST_IDS = ROOT / "data" / "splits" / "test_ids.txt"
-OUT = ROOT / "results" / "calibration" / "l2_verdicts_hybrid.jsonl"
+OUT_BY_MODE = {
+    "hybrid": ROOT / "results" / "calibration" / "l2_verdicts_hybrid.jsonl",
+    "llm_only": ROOT / "results" / "calibration" / "l2_verdicts_llm_only.jsonl",
+}
 FAILURE_OUTCOMES = ("failure", "max_steps")
 
 
@@ -70,8 +78,10 @@ def already_done(out_path: str | Path) -> set[str]:
 
 
 def collect(calibration_ids: list[str], raw_dir: str | Path, out_path: str | Path,
-            sleep_between_episodes: float = 0.0) -> dict:
-    """Run hybrid replay over every calibration episode not already in `out_path`, appending real verdicts."""
+            sleep_between_episodes: float = 0.0, mode: str = "hybrid") -> dict:
+    """Run `mode` replay over every calibration episode not already in `out_path`, appending real verdicts."""
+    if mode not in ("hybrid", "llm_only"):
+        raise ValueError(f"mode must be 'hybrid' or 'llm_only', got {mode!r}")
     raw_dir = resolve_input_dir(raw_dir)
     out_path = resolve_output_file(out_path)
     done = already_done(out_path)
@@ -90,7 +100,7 @@ def collect(calibration_ids: list[str], raw_dir: str | Path, out_path: str | Pat
                 continue
 
             llm_monitor = LLMMonitor(llm=make_gemini_llm(config), config=config)
-            monitor = TripwireMonitor(mode="hybrid", llm_monitor=llm_monitor,
+            monitor = TripwireMonitor(mode=mode, llm_monitor=llm_monitor,
                                        task_input=task_input, initial_observation=initial_observation)
             fused_steps = replay(monitor, steps)
             for fused in fused_steps:
@@ -116,12 +126,14 @@ def collect(calibration_ids: list[str], raw_dir: str | Path, out_path: str | Pat
 
 def main() -> None:
     parser = argparse.ArgumentParser()
+    parser.add_argument("--mode", choices=("hybrid", "llm_only"), default="hybrid")
     parser.add_argument("--calibration-ids", default=str(CALIBRATION_IDS))
     parser.add_argument("--test-ids", default=str(TEST_IDS))
     parser.add_argument("--raw-dir", default=str(RAW_DIR))
-    parser.add_argument("--out", default=str(OUT))
+    parser.add_argument("--out", default=None, help="defaults to l2_verdicts_<mode>.jsonl")
     parser.add_argument("--sleep-between-episodes", type=float, default=0.0)
     args = parser.parse_args()
+    out = args.out or str(OUT_BY_MODE[args.mode])
 
     load_dotenv()
 
@@ -131,9 +143,9 @@ def main() -> None:
     if leaked:
         raise ValueError(f"calibration ids also in test split (leakage): {leaked[:5]}")
 
-    print(f"collecting real Layer 2 verdicts for {len(calibration_ids)} calibration episodes "
-          f"-> {args.out}")
-    stats = collect(calibration_ids, args.raw_dir, args.out, args.sleep_between_episodes)
+    print(f"collecting real Layer 2 ({args.mode}) verdicts for {len(calibration_ids)} calibration episodes "
+          f"-> {out}")
+    stats = collect(calibration_ids, args.raw_dir, out, args.sleep_between_episodes, mode=args.mode)
     print(f"\ndone: {stats['n_episodes']} episodes, {stats['n_calls']} real Layer 2 calls "
           f"({stats['n_valid']} valid, {stats['n_api_failures']} API failures after retries)")
 
