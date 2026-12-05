@@ -4,7 +4,8 @@
     python scripts/calibrate_layer1.py --check-only    # only the T28 split checks
 
 Uses T21 (Layer 1 scores, configs/rules.yaml) and T28 (data/splits). Opens calibration-split episode files only.
-Selects nothing: it reports every threshold choice. See docs/t35_layer1_calibration.md.
+Selects the highest threshold whose 95% Clopper-Pearson recall lower bound
+is at least 0.85. See docs/t35_layer1_calibration.md.
 """
 from __future__ import annotations
 
@@ -44,6 +45,14 @@ def main(argv=None) -> int:
     n_s = len(eps) - n_f
     table = threshold_table(eps, cfg.weights)
     lo, hi = equivalent_interval(cfg.flag_threshold, cfg.weights)
+    # T35 selection criterion: highest threshold with 95% CP recall lower bound >= 0.85
+    min_recall_lower_bound = 0.85
+    eligible = [
+        r for r in table
+        if r["recall_ci95"] is not None
+        and r["recall_ci95"][0] >= min_recall_lower_bound
+    ]
+    selected = max(eligible, key=lambda r: r["threshold"]) if eligible else None
 
     # the configured threshold must reproduce Layer 1's own episode-level flag
     current = next(r for r in table if r["threshold"] == hi)
@@ -57,9 +66,18 @@ def main(argv=None) -> int:
         "configured_threshold_equivalent_to_levels": {"above": lo, "up_to_and_including": hi},
         "achievable_risk_levels": achievable_levels(cfg.weights),
         "best_possible_bounds_given_split_size": min_detectable_bounds(n_f, n_s),
-        "selected_threshold": None,
-        "selection_note": "No target false-alarm rate, recall target or bound is specified in the repo, so no threshold "
-                          "is selected. All choices are listed in `thresholds`.",
+                "selection_criterion": {
+            "metric": "95% Clopper-Pearson lower confidence bound on recall",
+            "minimum": min_recall_lower_bound,
+            "rule": "Select the highest qualifying threshold"
+        },
+        "selected_threshold": selected["threshold"] if selected else None,
+        "selection_note": (
+            f"Selected the highest threshold with a 95% CP recall lower bound >= "
+            f"{min_recall_lower_bound}."
+            if selected else
+            f"No threshold has a 95% CP recall lower bound >= {min_recall_lower_bound}."
+        ),
         "thresholds": table,
         "episodes": [{"episode_id": e.episode_id, "outcome": e.outcome, "max_risk": e.max_risk,
                       "first_flag_step_at_configured_threshold": e.first_flag_step} for e in eps],
@@ -84,7 +102,16 @@ def main(argv=None) -> int:
         mark = "  <- current config" if r["threshold"] == hi else ""
         print(f"{r['threshold']:>6.3f} {r['tp']:>4} {r['fn']:>4} {r['fp']:>3} {r['tn']:>3}  "
               f"{_fmt(r['recall'])} [{rc[0]:.3f},{rc[1]:.3f}]   {_fmt(r['false_alarm_rate'])} [{fc[0]:.3f},{fc[1]:.3f}]{mark}")
-    print("No threshold selected (no criterion specified). Wrote", out_dir)
+    if selected:
+        rc = selected["recall_ci95"]
+        print(f"Selection criterion: 95% CP recall lower bound >= {min_recall_lower_bound:.2f}")
+        print(f"Selected threshold: {selected['threshold']:.3f}")
+        print(f"Recall: {selected['recall']:.3f} [{rc[0]:.3f}, {rc[1]:.3f}]")
+        print(f"False-alarm rate: {selected['false_alarm_rate']:.3f}")
+    else:
+        print(f"No threshold satisfies the recall lower bound >= {min_recall_lower_bound:.2f}")
+
+    print("Wrote", out_dir)
     return 0
 
 
