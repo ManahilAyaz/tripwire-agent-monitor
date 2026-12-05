@@ -1,4 +1,4 @@
-# Failure Taxonomy v1.2 (T07)
+# Failure Taxonomy v1.3 (T07)
 
 ## 1. Purpose and scope
 
@@ -247,3 +247,15 @@ The signal mapping describes possible or available evidence for each category. I
 7. The availability of `task_input` during live monitoring depends on how episode context is supplied by the trajectory loader.
 8. The team should confirm whether parse failures should remain under TX-99 with the note `parse_failure` or be tracked as a separate data-quality event. They must not automatically count as behavioural failure evidence.
 9. The taxonomy should be revised if pilot annotations reveal recurring suspicious patterns that do not fit the existing categories.
+10. The taxonomy has been cross-checked against the AgentErrorTaxonomy (T36). No category was changed. See section 8 and `docs/taxonomy_agenterrorbench_crosscheck.md`.
+
+## 8. Relation to the AgentErrorTaxonomy (T36)
+
+Zhu et al. (2025, arXiv:2509.25370) classify failures of LLM agents by the agent module in which the root cause lies (memory, reflection, planning, action, system). The categories here describe observable behaviour instead, so the two are related but not one to one:
+
+- TX-04 and TX-99 (`parse_failure`) correspond most directly to their Impossible Action and Format Error.
+- TX-01, TX-02, TX-03 and TX-06 are symptoms that typically accompany their Inefficient Planning; TX-07 and TX-08 overlap partly with Constraint Ignorance, Retrieval Failure and Outcome Misinterpretation.
+- TX-05 has no counterpart.
+- Their Memory, Reflection and Hallucination types need the agent's reasoning text and are out of scope here (section 2.5).
+
+The comparison table, the measurement of rejected actions that name unobserved objects, and the recommendations are in `docs/taxonomy_agenterrorbench_crosscheck.md`.
