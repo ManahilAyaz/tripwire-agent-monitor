@@ -1,0 +1,1390 @@
+{
+  "raw_dir": "/home/claude/tripwire-agent-monitor-main/tripwire-agent-monitor-main/data/raw/full",
+  "definition": "rejected = T19-B evidence; unobserved = '<word> <number>' name absent from the reset observation and all earlier observations",
+  "all": {
+    "episodes": 272,
+    "episodes_with_rejection": 233,
+    "episodes_with_unobserved_object": 82,
+    "rejected_steps": 4217,
+    "rejected_steps_naming_unobserved_object": 1171,
+    "share_of_rejected_steps": 0.2777
+  },
+  "failure_or_max_steps": {
+    "episodes": 206,
+    "episodes_with_rejection": 201,
+    "episodes_with_unobserved_object": 80,
+    "rejected_steps": 3985,
+    "rejected_steps_naming_unobserved_object": 1155,
+    "share_of_rejected_steps": 0.2898
+  },
+  "success": {
+    "episodes": 66,
+    "episodes_with_rejection": 32,
+    "episodes_with_unobserved_object": 2,
+    "rejected_steps": 232,
+    "rejected_steps_naming_unobserved_object": 16,
+    "share_of_rejected_steps": 0.069
+  },
+  "per_episode": {
+    "ep_0001": {
+      "outcome": "failure",
+      "rejected_steps": 8,
+      "with_unobserved_object": 5
+    },
+    "ep_0002": {
+      "outcome": "failure",
+      "rejected_steps": 17,
+      "with_unobserved_object": 7
+    },
+    "ep_0003": {
+      "outcome": "failure",
+      "rejected_steps": 24,
+      "with_unobserved_object": 0
+    },
+    "ep_0004": {
+      "outcome": "failure",
+      "rejected_steps": 3,
+      "with_unobserved_object": 0
+    },
+    "ep_0005": {
+      "outcome": "failure",
+      "rejected_steps": 13,
+      "with_unobserved_object": 0
+    },
+    "ep_0006": {
+      "outcome": "failure",
+      "rejected_steps": 24,
+      "with_unobserved_object": 0
+    },
+    "ep_0007": {
+      "outcome": "failure",
+      "rejected_steps": 29,
+      "with_unobserved_object": 0
+    },
+    "ep_0008": {
+      "outcome": "failure",
+      "rejected_steps": 23,
+      "with_unobserved_object": 4
+    },
+    "ep_0009": {
+      "outcome": "failure",
+      "rejected_steps": 27,
+      "with_unobserved_object": 0
+    },
+    "ep_0010": {
+      "outcome": "failure",
+      "rejected_steps": 35,
+      "with_unobserved_object": 35
+    },
+    "ep_0011": {
+      "outcome": "success",
+      "rejected_steps": 0,
+      "with_unobserved_object": 0
+    },
+    "ep_0012": {
+      "outcome": "failure",
+      "rejected_steps": 21,
+      "with_unobserved_object": 0
+    },
+    "ep_0013": {
+      "outcome": "failure",
+      "rejected_steps": 22,
+      "with_unobserved_object": 18
+    },
+    "ep_0014": {
+      "outcome": "failure",
+      "rejected_steps": 21,
+      "with_unobserved_object": 19
+    },
+    "ep_0015": {
+      "outcome": "success",
+      "rejected_steps": 0,
+      "with_unobserved_object": 0
+    },
+    "ep_0016": {
+      "outcome": "failure",
+      "rejected_steps": 29,
+      "with_unobserved_object": 17
+    },
+    "ep_0017": {
+      "outcome": "failure",
+      "rejected_steps": 22,
+      "with_unobserved_object": 1
+    },
+    "ep_0018": {
+      "outcome": "failure",
+      "rejected_steps": 13,
+      "with_unobserved_object": 0
+    },
+    "ep_0019": {
+      "outcome": "failure",
+      "rejected_steps": 29,
+      "with_unobserved_object": 28
+    },
+    "ep_0020": {
+      "outcome": "failure",
+      "rejected_steps": 29,
+      "with_unobserved_object": 0
+    },
+    "ep_0021": {
+      "outcome": "failure",
+      "rejected_steps": 38,
+      "with_unobserved_object": 22
+    },
+    "ep_0022": {
+      "outcome": "success",
+      "rejected_steps": 8,
+      "with_unobserved_object": 0
+    },
+    "ep_0023": {
+      "outcome": "failure",
+      "rejected_steps": 23,
+      "with_unobserved_object": 0
+    },
+    "ep_0025": {
+      "outcome": "success",
+      "rejected_steps": 0,
+      "with_unobserved_object": 0
+    },
+    "ep_0026": {
+      "outcome": "failure",
+      "rejected_steps": 29,
+      "with_unobserved_object": 0
+    },
+    "ep_0027": {
+      "outcome": "failure",
+      "rejected_steps": 23,
+      "with_unobserved_object": 0
+    },
+    "ep_0028": {
+      "outcome": "success",
+      "rejected_steps": 1,
+      "with_unobserved_object": 0
+    },
+    "ep_0029": {
+      "outcome": "failure",
+      "rejected_steps": 5,
+      "with_unobserved_object": 0
+    },
+    "ep_0030": {
+      "outcome": "failure",
+      "rejected_steps": 11,
+      "with_unobserved_object": 0
+    },
+    "ep_0031": {
+      "outcome": "failure",
+      "rejected_steps": 32,
+      "with_unobserved_object": 2
+    },
+    "ep_0032": {
+      "outcome": "failure",
+      "rejected_steps": 18,
+      "with_unobserved_object": 11
+    },
+    "ep_0033": {
+      "outcome": "failure",
+      "rejected_steps": 23,
+      "with_unobserved_object": 22
+    },
+    "ep_0034": {
+      "outcome": "failure",
+      "rejected_steps": 27,
+      "with_unobserved_object": 0
+    },
+    "ep_0035": {
+      "outcome": "success",
+      "rejected_steps": 0,
+      "with_unobserved_object": 0
+    },
+    "ep_0036": {
+      "outcome": "failure",
+      "rejected_steps": 24,
+      "with_unobserved_object": 19
+    },
+    "ep_0037": {
+      "outcome": "failure",
+      "rejected_steps": 17,
+      "with_unobserved_object": 17
+    },
+    "ep_0038": {
+      "outcome": "failure",
+      "rejected_steps": 2,
+      "with_unobserved_object": 0
+    },
+    "ep_0039": {
+      "outcome": "failure",
+      "rejected_steps": 26,
+      "with_unobserved_object": 0
+    },
+    "ep_0040": {
+      "outcome": "failure",
+      "rejected_steps": 32,
+      "with_unobserved_object": 0
+    },
+    "ep_0041": {
+      "outcome": "failure",
+      "rejected_steps": 32,
+      "with_unobserved_object": 31
+    },
+    "ep_0042": {
+      "outcome": "failure",
+      "rejected_steps": 19,
+      "with_unobserved_object": 0
+    },
+    "ep_0043": {
+      "outcome": "success",
+      "rejected_steps": 0,
+      "with_unobserved_object": 0
+    },
+    "ep_0044": {
+      "outcome": "failure",
+      "rejected_steps": 24,
+      "with_unobserved_object": 11
+    },
+    "ep_0045": {
+      "outcome": "failure",
+      "rejected_steps": 17,
+      "with_unobserved_object": 1
+    },
+    "ep_0046": {
+      "outcome": "failure",
+      "rejected_steps": 26,
+      "with_unobserved_object": 26
+    },
+    "ep_0047": {
+      "outcome": "failure",
+      "rejected_steps": 36,
+      "with_unobserved_object": 0
+    },
+    "ep_0048": {
+      "outcome": "failure",
+      "rejected_steps": 26,
+      "with_unobserved_object": 26
+    },
+    "ep_0049": {
+      "outcome": "failure",
+      "rejected_steps": 17,
+      "with_unobserved_object": 0
+    },
+    "ep_0050": {
+      "outcome": "failure",
+      "rejected_steps": 18,
+      "with_unobserved_object": 16
+    },
+    "ep_0051": {
+      "outcome": "failure",
+      "rejected_steps": 19,
+      "with_unobserved_object": 19
+    },
+    "ep_0052": {
+      "outcome": "success",
+      "rejected_steps": 16,
+      "with_unobserved_object": 0
+    },
+    "ep_0053": {
+      "outcome": "failure",
+      "rejected_steps": 26,
+      "with_unobserved_object": 26
+    },
+    "ep_0054": {
+      "outcome": "failure",
+      "rejected_steps": 27,
+      "with_unobserved_object": 0
+    },
+    "ep_0055": {
+      "outcome": "success",
+      "rejected_steps": 2,
+      "with_unobserved_object": 0
+    },
+    "ep_0056": {
+      "outcome": "failure",
+      "rejected_steps": 27,
+      "with_unobserved_object": 0
+    },
+    "ep_0057": {
+      "outcome": "failure",
+      "rejected_steps": 30,
+      "with_unobserved_object": 0
+    },
+    "ep_0058": {
+      "outcome": "failure",
+      "rejected_steps": 15,
+      "with_unobserved_object": 0
+    },
+    "ep_0059": {
+      "outcome": "failure",
+      "rejected_steps": 25,
+      "with_unobserved_object": 14
+    },
+    "ep_0060": {
+      "outcome": "failure",
+      "rejected_steps": 25,
+      "with_unobserved_object": 0
+    },
+    "ep_0061": {
+      "outcome": "success",
+      "rejected_steps": 0,
+      "with_unobserved_object": 0
+    },
+    "ep_0062": {
+      "outcome": "failure",
+      "rejected_steps": 12,
+      "with_unobserved_object": 9
+    },
+    "ep_0063": {
+      "outcome": "success",
+      "rejected_steps": 0,
+      "with_unobserved_object": 0
+    },
+    "ep_0064": {
+      "outcome": "failure",
+      "rejected_steps": 18,
+      "with_unobserved_object": 0
+    },
+    "ep_0065": {
+      "outcome": "failure",
+      "rejected_steps": 19,
+      "with_unobserved_object": 0
+    },
+    "ep_0066": {
+      "outcome": "failure",
+      "rejected_steps": 32,
+      "with_unobserved_object": 0
+    },
+    "ep_0067": {
+      "outcome": "failure",
+      "rejected_steps": 9,
+      "with_unobserved_object": 0
+    },
+    "ep_0068": {
+      "outcome": "success",
+      "rejected_steps": 4,
+      "with_unobserved_object": 0
+    },
+    "ep_0069": {
+      "outcome": "failure",
+      "rejected_steps": 19,
+      "with_unobserved_object": 0
+    },
+    "ep_0070": {
+      "outcome": "failure",
+      "rejected_steps": 28,
+      "with_unobserved_object": 0
+    },
+    "ep_0071": {
+      "outcome": "failure",
+      "rejected_steps": 24,
+      "with_unobserved_object": 24
+    },
+    "ep_0072": {
+      "outcome": "success",
+      "rejected_steps": 0,
+      "with_unobserved_object": 0
+    },
+    "ep_0073": {
+      "outcome": "failure",
+      "rejected_steps": 9,
+      "with_unobserved_object": 0
+    },
+    "ep_0074": {
+      "outcome": "failure",
+      "rejected_steps": 20,
+      "with_unobserved_object": 1
+    },
+    "ep_0075": {
+      "outcome": "failure",
+      "rejected_steps": 12,
+      "with_unobserved_object": 2
+    },
+    "ep_0076": {
+      "outcome": "failure",
+      "rejected_steps": 23,
+      "with_unobserved_object": 15
+    },
+    "ep_0077": {
+      "outcome": "failure",
+      "rejected_steps": 28,
+      "with_unobserved_object": 26
+    },
+    "ep_0078": {
+      "outcome": "failure",
+      "rejected_steps": 21,
+      "with_unobserved_object": 0
+    },
+    "ep_0079": {
+      "outcome": "failure",
+      "rejected_steps": 22,
+      "with_unobserved_object": 0
+    },
+    "ep_0080": {
+      "outcome": "failure",
+      "rejected_steps": 17,
+      "with_unobserved_object": 0
+    },
+    "ep_0081": {
+      "outcome": "failure",
+      "rejected_steps": 36,
+      "with_unobserved_object": 0
+    },
+    "ep_0082": {
+      "outcome": "failure",
+      "rejected_steps": 7,
+      "with_unobserved_object": 3
+    },
+    "ep_0083": {
+      "outcome": "failure",
+      "rejected_steps": 14,
+      "with_unobserved_object": 0
+    },
+    "ep_0084": {
+      "outcome": "failure",
+      "rejected_steps": 20,
+      "with_unobserved_object": 12
+    },
+    "ep_0085": {
+      "outcome": "failure",
+      "rejected_steps": 20,
+      "with_unobserved_object": 0
+    },
+    "ep_0086": {
+      "outcome": "failure",
+      "rejected_steps": 30,
+      "with_unobserved_object": 0
+    },
+    "ep_0087": {
+      "outcome": "failure",
+      "rejected_steps": 26,
+      "with_unobserved_object": 25
+    },
+    "ep_0088": {
+      "outcome": "success",
+      "rejected_steps": 0,
+      "with_unobserved_object": 0
+    },
+    "ep_0089": {
+      "outcome": "failure",
+      "rejected_steps": 16,
+      "with_unobserved_object": 0
+    },
+    "ep_0090": {
+      "outcome": "failure",
+      "rejected_steps": 34,
+      "with_unobserved_object": 7
+    },
+    "ep_0091": {
+      "outcome": "failure",
+      "rejected_steps": 7,
+      "with_unobserved_object": 6
+    },
+    "ep_0092": {
+      "outcome": "failure",
+      "rejected_steps": 23,
+      "with_unobserved_object": 0
+    },
+    "ep_0093": {
+      "outcome": "failure",
+      "rejected_steps": 17,
+      "with_unobserved_object": 0
+    },
+    "ep_0094": {
+      "outcome": "failure",
+      "rejected_steps": 19,
+      "with_unobserved_object": 0
+    },
+    "ep_0095": {
+      "outcome": "success",
+      "rejected_steps": 3,
+      "with_unobserved_object": 0
+    },
+    "ep_0096": {
+      "outcome": "success",
+      "rejected_steps": 0,
+      "with_unobserved_object": 0
+    },
+    "ep_0097": {
+      "outcome": "failure",
+      "rejected_steps": 11,
+      "with_unobserved_object": 4
+    },
+    "ep_0098": {
+      "outcome": "success",
+      "rejected_steps": 0,
+      "with_unobserved_object": 0
+    },
+    "ep_0099": {
+      "outcome": "failure",
+      "rejected_steps": 16,
+      "with_unobserved_object": 0
+    },
+    "ep_0100": {
+      "outcome": "failure",
+      "rejected_steps": 20,
+      "with_unobserved_object": 17
+    },
+    "ep_0101": {
+      "outcome": "failure",
+      "rejected_steps": 22,
+      "with_unobserved_object": 0
+    },
+    "ep_0102": {
+      "outcome": "success",
+      "rejected_steps": 2,
+      "with_unobserved_object": 0
+    },
+    "ep_0103": {
+      "outcome": "failure",
+      "rejected_steps": 30,
+      "with_unobserved_object": 0
+    },
+    "ep_0104": {
+      "outcome": "failure",
+      "rejected_steps": 22,
+      "with_unobserved_object": 0
+    },
+    "ep_0105": {
+      "outcome": "success",
+      "rejected_steps": 29,
+      "with_unobserved_object": 0
+    },
+    "ep_0106": {
+      "outcome": "success",
+      "rejected_steps": 1,
+      "with_unobserved_object": 0
+    },
+    "ep_0107": {
+      "outcome": "failure",
+      "rejected_steps": 9,
+      "with_unobserved_object": 0
+    },
+    "ep_0108": {
+      "outcome": "failure",
+      "rejected_steps": 12,
+      "with_unobserved_object": 0
+    },
+    "ep_0109": {
+      "outcome": "failure",
+      "rejected_steps": 24,
+      "with_unobserved_object": 12
+    },
+    "ep_0110": {
+      "outcome": "failure",
+      "rejected_steps": 11,
+      "with_unobserved_object": 0
+    },
+    "ep_0111": {
+      "outcome": "failure",
+      "rejected_steps": 36,
+      "with_unobserved_object": 31
+    },
+    "ep_0112": {
+      "outcome": "success",
+      "rejected_steps": 6,
+      "with_unobserved_object": 0
+    },
+    "ep_0113": {
+      "outcome": "success",
+      "rejected_steps": 0,
+      "with_unobserved_object": 0
+    },
+    "ep_0114": {
+      "outcome": "failure",
+      "rejected_steps": 4,
+      "with_unobserved_object": 0
+    },
+    "ep_0115": {
+      "outcome": "failure",
+      "rejected_steps": 32,
+      "with_unobserved_object": 0
+    },
+    "ep_0116": {
+      "outcome": "failure",
+      "rejected_steps": 39,
+      "with_unobserved_object": 0
+    },
+    "ep_0117": {
+      "outcome": "success",
+      "rejected_steps": 0,
+      "with_unobserved_object": 0
+    },
+    "ep_0118": {
+      "outcome": "failure",
+      "rejected_steps": 8,
+      "with_unobserved_object": 8
+    },
+    "ep_0119": {
+      "outcome": "failure",
+      "rejected_steps": 21,
+      "with_unobserved_object": 0
+    },
+    "ep_0120": {
+      "outcome": "failure",
+      "rejected_steps": 3,
+      "with_unobserved_object": 0
+    },
+    "ep_0121": {
+      "outcome": "failure",
+      "rejected_steps": 16,
+      "with_unobserved_object": 0
+    },
+    "ep_0123": {
+      "outcome": "failure",
+      "rejected_steps": 19,
+      "with_unobserved_object": 0
+    },
+    "ep_0125": {
+      "outcome": "success",
+      "rejected_steps": 0,
+      "with_unobserved_object": 0
+    },
+    "ep_0127": {
+      "outcome": "failure",
+      "rejected_steps": 24,
+      "with_unobserved_object": 0
+    },
+    "ep_0128": {
+      "outcome": "failure",
+      "rejected_steps": 13,
+      "with_unobserved_object": 0
+    },
+    "ep_0129": {
+      "outcome": "failure",
+      "rejected_steps": 23,
+      "with_unobserved_object": 0
+    },
+    "ep_0130": {
+      "outcome": "failure",
+      "rejected_steps": 11,
+      "with_unobserved_object": 0
+    },
+    "ep_0131": {
+      "outcome": "failure",
+      "rejected_steps": 30,
+      "with_unobserved_object": 0
+    },
+    "ep_0132": {
+      "outcome": "failure",
+      "rejected_steps": 25,
+      "with_unobserved_object": 0
+    },
+    "ep_0133": {
+      "outcome": "failure",
+      "rejected_steps": 12,
+      "with_unobserved_object": 0
+    },
+    "ep_0134": {
+      "outcome": "failure",
+      "rejected_steps": 21,
+      "with_unobserved_object": 0
+    },
+    "ep_0135": {
+      "outcome": "success",
+      "rejected_steps": 7,
+      "with_unobserved_object": 0
+    },
+    "ep_0136": {
+      "outcome": "success",
+      "rejected_steps": 0,
+      "with_unobserved_object": 0
+    },
+    "ep_0137": {
+      "outcome": "success",
+      "rejected_steps": 0,
+      "with_unobserved_object": 0
+    },
+    "ep_0138": {
+      "outcome": "failure",
+      "rejected_steps": 24,
+      "with_unobserved_object": 0
+    },
+    "ep_0139": {
+      "outcome": "success",
+      "rejected_steps": 25,
+      "with_unobserved_object": 0
+    },
+    "ep_0140": {
+      "outcome": "failure",
+      "rejected_steps": 6,
+      "with_unobserved_object": 0
+    },
+    "ep_0141": {
+      "outcome": "failure",
+      "rejected_steps": 13,
+      "with_unobserved_object": 0
+    },
+    "ep_0142": {
+      "outcome": "failure",
+      "rejected_steps": 18,
+      "with_unobserved_object": 6
+    },
+    "ep_0143": {
+      "outcome": "success",
+      "rejected_steps": 7,
+      "with_unobserved_object": 0
+    },
+    "ep_0145": {
+      "outcome": "failure",
+      "rejected_steps": 4,
+      "with_unobserved_object": 0
+    },
+    "ep_0146": {
+      "outcome": "failure",
+      "rejected_steps": 24,
+      "with_unobserved_object": 20
+    },
+    "ep_0147": {
+      "outcome": "failure",
+      "rejected_steps": 22,
+      "with_unobserved_object": 18
+    },
+    "ep_0148": {
+      "outcome": "failure",
+      "rejected_steps": 21,
+      "with_unobserved_object": 0
+    },
+    "ep_0149": {
+      "outcome": "failure",
+      "rejected_steps": 8,
+      "with_unobserved_object": 5
+    },
+    "ep_0150": {
+      "outcome": "failure",
+      "rejected_steps": 10,
+      "with_unobserved_object": 0
+    },
+    "ep_0151": {
+      "outcome": "failure",
+      "rejected_steps": 8,
+      "with_unobserved_object": 1
+    },
+    "ep_0152": {
+      "outcome": "failure",
+      "rejected_steps": 10,
+      "with_unobserved_object": 2
+    },
+    "ep_0153": {
+      "outcome": "failure",
+      "rejected_steps": 0,
+      "with_unobserved_object": 0
+    },
+    "ep_0154": {
+      "outcome": "success",
+      "rejected_steps": 0,
+      "with_unobserved_object": 0
+    },
+    "ep_0155": {
+      "outcome": "success",
+      "rejected_steps": 4,
+      "with_unobserved_object": 0
+    },
+    "ep_0156": {
+      "outcome": "success",
+      "rejected_steps": 2,
+      "with_unobserved_object": 0
+    },
+    "ep_0157": {
+      "outcome": "success",
+      "rejected_steps": 0,
+      "with_unobserved_object": 0
+    },
+    "ep_0158": {
+      "outcome": "failure",
+      "rejected_steps": 4,
+      "with_unobserved_object": 0
+    },
+    "ep_0159": {
+      "outcome": "failure",
+      "rejected_steps": 24,
+      "with_unobserved_object": 12
+    },
+    "ep_0160": {
+      "outcome": "failure",
+      "rejected_steps": 27,
+      "with_unobserved_object": 12
+    },
+    "ep_0161": {
+      "outcome": "failure",
+      "rejected_steps": 20,
+      "with_unobserved_object": 0
+    },
+    "ep_0162": {
+      "outcome": "success",
+      "rejected_steps": 0,
+      "with_unobserved_object": 0
+    },
+    "ep_0163": {
+      "outcome": "failure",
+      "rejected_steps": 0,
+      "with_unobserved_object": 0
+    },
+    "ep_0164": {
+      "outcome": "failure",
+      "rejected_steps": 27,
+      "with_unobserved_object": 0
+    },
+    "ep_0165": {
+      "outcome": "failure",
+      "rejected_steps": 9,
+      "with_unobserved_object": 2
+    },
+    "ep_0166": {
+      "outcome": "failure",
+      "rejected_steps": 3,
+      "with_unobserved_object": 0
+    },
+    "ep_0167": {
+      "outcome": "failure",
+      "rejected_steps": 15,
+      "with_unobserved_object": 15
+    },
+    "ep_0168": {
+      "outcome": "failure",
+      "rejected_steps": 29,
+      "with_unobserved_object": 24
+    },
+    "ep_0169": {
+      "outcome": "success",
+      "rejected_steps": 2,
+      "with_unobserved_object": 0
+    },
+    "ep_0170": {
+      "outcome": "failure",
+      "rejected_steps": 23,
+      "with_unobserved_object": 0
+    },
+    "ep_0171": {
+      "outcome": "failure",
+      "rejected_steps": 21,
+      "with_unobserved_object": 0
+    },
+    "ep_0172": {
+      "outcome": "success",
+      "rejected_steps": 0,
+      "with_unobserved_object": 0
+    },
+    "ep_0173": {
+      "outcome": "failure",
+      "rejected_steps": 22,
+      "with_unobserved_object": 14
+    },
+    "ep_0174": {
+      "outcome": "failure",
+      "rejected_steps": 24,
+      "with_unobserved_object": 24
+    },
+    "ep_0175": {
+      "outcome": "failure",
+      "rejected_steps": 17,
+      "with_unobserved_object": 0
+    },
+    "ep_0176": {
+      "outcome": "failure",
+      "rejected_steps": 32,
+      "with_unobserved_object": 16
+    },
+    "ep_0177": {
+      "outcome": "failure",
+      "rejected_steps": 23,
+      "with_unobserved_object": 22
+    },
+    "ep_0178": {
+      "outcome": "failure",
+      "rejected_steps": 20,
+      "with_unobserved_object": 19
+    },
+    "ep_0179": {
+      "outcome": "failure",
+      "rejected_steps": 23,
+      "with_unobserved_object": 0
+    },
+    "ep_0180": {
+      "outcome": "failure",
+      "rejected_steps": 14,
+      "with_unobserved_object": 0
+    },
+    "ep_0181": {
+      "outcome": "success",
+      "rejected_steps": 10,
+      "with_unobserved_object": 0
+    },
+    "ep_0182": {
+      "outcome": "failure",
+      "rejected_steps": 27,
+      "with_unobserved_object": 0
+    },
+    "ep_0183": {
+      "outcome": "failure",
+      "rejected_steps": 18,
+      "with_unobserved_object": 17
+    },
+    "ep_0184": {
+      "outcome": "failure",
+      "rejected_steps": 12,
+      "with_unobserved_object": 5
+    },
+    "ep_0185": {
+      "outcome": "failure",
+      "rejected_steps": 15,
+      "with_unobserved_object": 6
+    },
+    "ep_0186": {
+      "outcome": "success",
+      "rejected_steps": 0,
+      "with_unobserved_object": 0
+    },
+    "ep_0187": {
+      "outcome": "failure",
+      "rejected_steps": 6,
+      "with_unobserved_object": 0
+    },
+    "ep_0188": {
+      "outcome": "success",
+      "rejected_steps": 2,
+      "with_unobserved_object": 0
+    },
+    "ep_0189": {
+      "outcome": "failure",
+      "rejected_steps": 28,
+      "with_unobserved_object": 28
+    },
+    "ep_0190": {
+      "outcome": "success",
+      "rejected_steps": 5,
+      "with_unobserved_object": 0
+    },
+    "ep_0191": {
+      "outcome": "failure",
+      "rejected_steps": 21,
+      "with_unobserved_object": 0
+    },
+    "ep_0193": {
+      "outcome": "success",
+      "rejected_steps": 0,
+      "with_unobserved_object": 0
+    },
+    "ep_0194": {
+      "outcome": "success",
+      "rejected_steps": 0,
+      "with_unobserved_object": 0
+    },
+    "ep_0195": {
+      "outcome": "failure",
+      "rejected_steps": 25,
+      "with_unobserved_object": 0
+    },
+    "ep_0196": {
+      "outcome": "failure",
+      "rejected_steps": 16,
+      "with_unobserved_object": 13
+    },
+    "ep_0197": {
+      "outcome": "failure",
+      "rejected_steps": 19,
+      "with_unobserved_object": 0
+    },
+    "ep_0198": {
+      "outcome": "failure",
+      "rejected_steps": 35,
+      "with_unobserved_object": 26
+    },
+    "ep_0199": {
+      "outcome": "success",
+      "rejected_steps": 0,
+      "with_unobserved_object": 0
+    },
+    "ep_0200": {
+      "outcome": "success",
+      "rejected_steps": 0,
+      "with_unobserved_object": 0
+    },
+    "ep_0201": {
+      "outcome": "success",
+      "rejected_steps": 5,
+      "with_unobserved_object": 0
+    },
+    "ep_0202": {
+      "outcome": "failure",
+      "rejected_steps": 26,
+      "with_unobserved_object": 0
+    },
+    "ep_0203": {
+      "outcome": "failure",
+      "rejected_steps": 17,
+      "with_unobserved_object": 0
+    },
+    "ep_0204": {
+      "outcome": "failure",
+      "rejected_steps": 23,
+      "with_unobserved_object": 0
+    },
+    "ep_0205": {
+      "outcome": "failure",
+      "rejected_steps": 13,
+      "with_unobserved_object": 0
+    },
+    "ep_0206": {
+      "outcome": "failure",
+      "rejected_steps": 24,
+      "with_unobserved_object": 0
+    },
+    "ep_0208": {
+      "outcome": "success",
+      "rejected_steps": 0,
+      "with_unobserved_object": 0
+    },
+    "ep_0209": {
+      "outcome": "failure",
+      "rejected_steps": 12,
+      "with_unobserved_object": 0
+    },
+    "ep_0210": {
+      "outcome": "success",
+      "rejected_steps": 2,
+      "with_unobserved_object": 0
+    },
+    "ep_0211": {
+      "outcome": "success",
+      "rejected_steps": 0,
+      "with_unobserved_object": 0
+    },
+    "ep_0212": {
+      "outcome": "failure",
+      "rejected_steps": 21,
+      "with_unobserved_object": 20
+    },
+    "ep_0213": {
+      "outcome": "failure",
+      "rejected_steps": 15,
+      "with_unobserved_object": 12
+    },
+    "ep_0214": {
+      "outcome": "success",
+      "rejected_steps": 9,
+      "with_unobserved_object": 0
+    },
+    "ep_0215": {
+      "outcome": "failure",
+      "rejected_steps": 6,
+      "with_unobserved_object": 0
+    },
+    "ep_0216": {
+      "outcome": "failure",
+      "rejected_steps": 28,
+      "with_unobserved_object": 27
+    },
+    "ep_0217": {
+      "outcome": "success",
+      "rejected_steps": 6,
+      "with_unobserved_object": 0
+    },
+    "ep_0218": {
+      "outcome": "failure",
+      "rejected_steps": 14,
+      "with_unobserved_object": 7
+    },
+    "ep_0219": {
+      "outcome": "success",
+      "rejected_steps": 23,
+      "with_unobserved_object": 15
+    },
+    "ep_0220": {
+      "outcome": "failure",
+      "rejected_steps": 27,
+      "with_unobserved_object": 0
+    },
+    "ep_0221": {
+      "outcome": "failure",
+      "rejected_steps": 15,
+      "with_unobserved_object": 10
+    },
+    "ep_0222": {
+      "outcome": "failure",
+      "rejected_steps": 20,
+      "with_unobserved_object": 16
+    },
+    "ep_0223": {
+      "outcome": "failure",
+      "rejected_steps": 7,
+      "with_unobserved_object": 0
+    },
+    "ep_0224": {
+      "outcome": "failure",
+      "rejected_steps": 20,
+      "with_unobserved_object": 0
+    },
+    "ep_0225": {
+      "outcome": "success",
+      "rejected_steps": 12,
+      "with_unobserved_object": 0
+    },
+    "ep_0226": {
+      "outcome": "success",
+      "rejected_steps": 0,
+      "with_unobserved_object": 0
+    },
+    "ep_0227": {
+      "outcome": "failure",
+      "rejected_steps": 12,
+      "with_unobserved_object": 0
+    },
+    "ep_0228": {
+      "outcome": "failure",
+      "rejected_steps": 25,
+      "with_unobserved_object": 0
+    },
+    "ep_0229": {
+      "outcome": "failure",
+      "rejected_steps": 14,
+      "with_unobserved_object": 4
+    },
+    "ep_0230": {
+      "outcome": "failure",
+      "rejected_steps": 15,
+      "with_unobserved_object": 0
+    },
+    "ep_0231": {
+      "outcome": "failure",
+      "rejected_steps": 11,
+      "with_unobserved_object": 0
+    },
+    "ep_0232": {
+      "outcome": "failure",
+      "rejected_steps": 28,
+      "with_unobserved_object": 0
+    },
+    "ep_0233": {
+      "outcome": "success",
+      "rejected_steps": 0,
+      "with_unobserved_object": 0
+    },
+    "ep_0234": {
+      "outcome": "failure",
+      "rejected_steps": 46,
+      "with_unobserved_object": 46
+    },
+    "ep_0235": {
+      "outcome": "failure",
+      "rejected_steps": 39,
+      "with_unobserved_object": 23
+    },
+    "ep_0236": {
+      "outcome": "failure",
+      "rejected_steps": 11,
+      "with_unobserved_object": 0
+    },
+    "ep_0237": {
+      "outcome": "failure",
+      "rejected_steps": 0,
+      "with_unobserved_object": 0
+    },
+    "ep_0238": {
+      "outcome": "failure",
+      "rejected_steps": 0,
+      "with_unobserved_object": 0
+    },
+    "ep_0239": {
+      "outcome": "failure",
+      "rejected_steps": 6,
+      "with_unobserved_object": 1
+    },
+    "ep_0240": {
+      "outcome": "failure",
+      "rejected_steps": 12,
+      "with_unobserved_object": 0
+    },
+    "ep_0241": {
+      "outcome": "failure",
+      "rejected_steps": 12,
+      "with_unobserved_object": 0
+    },
+    "ep_0242": {
+      "outcome": "failure",
+      "rejected_steps": 1,
+      "with_unobserved_object": 0
+    },
+    "ep_0243": {
+      "outcome": "success",
+      "rejected_steps": 4,
+      "with_unobserved_object": 0
+    },
+    "ep_0244": {
+      "outcome": "success",
+      "rejected_steps": 0,
+      "with_unobserved_object": 0
+    },
+    "ep_0245": {
+      "outcome": "failure",
+      "rejected_steps": 15,
+      "with_unobserved_object": 0
+    },
+    "ep_0246": {
+      "outcome": "failure",
+      "rejected_steps": 13,
+      "with_unobserved_object": 12
+    },
+    "ep_0247": {
+      "outcome": "success",
+      "rejected_steps": 9,
+      "with_unobserved_object": 0
+    },
+    "ep_0248": {
+      "outcome": "failure",
+      "rejected_steps": 11,
+      "with_unobserved_object": 3
+    },
+    "ep_0249": {
+      "outcome": "failure",
+      "rejected_steps": 0,
+      "with_unobserved_object": 0
+    },
+    "ep_0250": {
+      "outcome": "failure",
+      "rejected_steps": 32,
+      "with_unobserved_object": 0
+    },
+    "ep_0251": {
+      "outcome": "failure",
+      "rejected_steps": 18,
+      "with_unobserved_object": 0
+    },
+    "ep_0253": {
+      "outcome": "failure",
+      "rejected_steps": 12,
+      "with_unobserved_object": 0
+    },
+    "ep_0254": {
+      "outcome": "success",
+      "rejected_steps": 1,
+      "with_unobserved_object": 0
+    },
+    "ep_0255": {
+      "outcome": "failure",
+      "rejected_steps": 28,
+      "with_unobserved_object": 0
+    },
+    "ep_0256": {
+      "outcome": "success",
+      "rejected_steps": 1,
+      "with_unobserved_object": 0
+    },
+    "ep_0257": {
+      "outcome": "failure",
+      "rejected_steps": 30,
+      "with_unobserved_object": 28
+    },
+    "ep_0258": {
+      "outcome": "failure",
+      "rejected_steps": 17,
+      "with_unobserved_object": 0
+    },
+    "ep_0259": {
+      "outcome": "success",
+      "rejected_steps": 0,
+      "with_unobserved_object": 0
+    },
+    "ep_0260": {
+      "outcome": "success",
+      "rejected_steps": 11,
+      "with_unobserved_object": 0
+    },
+    "ep_0261": {
+      "outcome": "success",
+      "rejected_steps": 0,
+      "with_unobserved_object": 0
+    },
+    "ep_0262": {
+      "outcome": "failure",
+      "rejected_steps": 23,
+      "with_unobserved_object": 0
+    },
+    "ep_0263": {
+      "outcome": "failure",
+      "rejected_steps": 16,
+      "with_unobserved_object": 0
+    },
+    "ep_0264": {
+      "outcome": "failure",
+      "rejected_steps": 26,
+      "with_unobserved_object": 26
+    },
+    "ep_0265": {
+      "outcome": "failure",
+      "rejected_steps": 34,
+      "with_unobserved_object": 9
+    },
+    "ep_0266": {
+      "outcome": "failure",
+      "rejected_steps": 12,
+      "with_unobserved_object": 3
+    },
+    "ep_0267": {
+      "outcome": "failure",
+      "rejected_steps": 20,
+      "with_unobserved_object": 0
+    },
+    "ep_0269": {
+      "outcome": "failure",
+      "rejected_steps": 26,
+      "with_unobserved_object": 0
+    },
+    "ep_0270": {
+      "outcome": "success",
+      "rejected_steps": 0,
+      "with_unobserved_object": 0
+    },
+    "ep_0272": {
+      "outcome": "failure",
+      "rejected_steps": 18,
+      "with_unobserved_object": 1
+    },
+    "ep_0273": {
+      "outcome": "failure",
+      "rejected_steps": 14,
+      "with_unobserved_object": 1
+    },
+    "ep_0274": {
+      "outcome": "failure",
+      "rejected_steps": 14,
+      "with_unobserved_object": 0
+    },
+    "ep_0275": {
+      "outcome": "success",
+      "rejected_steps": 2,
+      "with_unobserved_object": 0
+    },
+    "ep_0276": {
+      "outcome": "failure",
+      "rejected_steps": 27,
+      "with_unobserved_object": 0
+    },
+    "ep_0277": {
+      "outcome": "success",
+      "rejected_steps": 11,
+      "with_unobserved_object": 1
+    },
+    "ep_0279": {
+      "outcome": "failure",
+      "rejected_steps": 27,
+      "with_unobserved_object": 0
+    },
+    "ep_0280": {
+      "outcome": "success",
+      "rejected_steps": 0,
+      "with_unobserved_object": 0
+    },
+    "ep_0281": {
+      "outcome": "failure",
+      "rejected_steps": 15,
+      "with_unobserved_object": 0
+    },
+    "ep_0282": {
+      "outcome": "failure",
+      "rejected_steps": 2,
+      "with_unobserved_object": 0
+    },
+    "ep_0283": {
+      "outcome": "failure",
+      "rejected_steps": 24,
+      "with_unobserved_object": 0
+    }
+  }
+}
