@@ -412,12 +412,14 @@ class TestRepeatedUnsuccessfulOnly:
 
 class TestInvalidBurstOnly:
 
-    def test_burst_contributes_but_does_not_flag_by_default(self, install_fake_extractor):
+    def test_burst_contributes_but_does_not_flag_above_its_score(self, install_fake_extractor):
+        cfg = Layer1Config(flag_threshold=0.31)
+
         result = evaluate([
             rejected(1, "a1"),
             rejected(2, "a2"),
             rejected(3, "a3"),
-        ])
+        ], cfg)
 
         s3 = by_step(result)[3]
 
@@ -549,6 +551,7 @@ class TestStagnation:
 
     def test_custom_stagnation_threshold(self, install_fake_extractor):
         cfg = Layer1Config(
+            flag_threshold=0.31,
             stagnation=StagnationConfig(threshold=4)
         )
 
