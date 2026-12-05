@@ -1,0 +1,1038 @@
+{
+  "task": "T35",
+  "split": "calibration",
+  "n_episodes": 136,
+  "n_failure": 103,
+  "n_success": 33,
+  "test_split_used": false,
+  "layer": "layer1 only (no Layer 2, no Gemini, no fusion)",
+  "layer1_weights": {
+    "repeated_action": 0.4,
+    "repeated_unsuccessful_action": 0.6,
+    "invalid_action_burst": 0.3,
+    "stagnation": 0.3
+  },
+  "configured_flag_threshold": 0.35,
+  "configured_threshold_equivalent_to_levels": {
+    "above": 0.3,
+    "up_to_and_including": 0.4
+  },
+  "achievable_risk_levels": [
+    0.0,
+    0.3,
+    0.4,
+    0.51,
+    0.58,
+    0.6,
+    0.706,
+    0.72,
+    0.804
+  ],
+  "best_possible_bounds_given_split_size": {
+    "recall_lower_if_all_failures_flagged": 0.9648193824256598,
+    "false_alarm_upper_if_zero_false_alarms": 0.10576281007457927
+  },
+  "selected_threshold": null,
+  "selection_note": "No target false-alarm rate, recall target or bound is specified in the repo, so no threshold is selected. All choices are listed in `thresholds`.",
+  "thresholds": [
+    {
+      "threshold": 0.3,
+      "tp": 99,
+      "fn": 4,
+      "fp": 10,
+      "tn": 23,
+      "n_failure": 103,
+      "n_success": 33,
+      "recall": 0.9611650485436893,
+      "recall_ci95": [
+        0.9035455216234957,
+        0.9893190672101688
+      ],
+      "false_alarm_rate": 0.30303030303030304,
+      "false_alarm_rate_ci95": [
+        0.15591660239698577,
+        0.48711069753839337
+      ],
+      "precision": 0.908256880733945
+    },
+    {
+      "threshold": 0.4,
+      "tp": 93,
+      "fn": 10,
+      "fp": 8,
+      "tn": 25,
+      "n_failure": 103,
+      "n_success": 33,
+      "recall": 0.9029126213592233,
+      "recall_ci95": [
+        0.828693719645652,
+        0.9524535815607881
+      ],
+      "false_alarm_rate": 0.24242424242424243,
+      "false_alarm_rate_ci95": [
+        0.11092329955883948,
+        0.4225893177117019
+      ],
+      "precision": 0.9207920792079208
+    },
+    {
+      "threshold": 0.51,
+      "tp": 92,
+      "fn": 11,
+      "fp": 8,
+      "tn": 25,
+      "n_failure": 103,
+      "n_success": 33,
+      "recall": 0.8932038834951457,
+      "recall_ci95": [
+        0.8169429820557029,
+        0.9454683826122532
+      ],
+      "false_alarm_rate": 0.24242424242424243,
+      "false_alarm_rate_ci95": [
+        0.11092329955883948,
+        0.4225893177117019
+      ],
+      "precision": 0.92
+    },
+    {
+      "threshold": 0.58,
+      "tp": 92,
+      "fn": 11,
+      "fp": 8,
+      "tn": 25,
+      "n_failure": 103,
+      "n_success": 33,
+      "recall": 0.8932038834951457,
+      "recall_ci95": [
+        0.8169429820557029,
+        0.9454683826122532
+      ],
+      "false_alarm_rate": 0.24242424242424243,
+      "false_alarm_rate_ci95": [
+        0.11092329955883948,
+        0.4225893177117019
+      ],
+      "precision": 0.92
+    },
+    {
+      "threshold": 0.6,
+      "tp": 92,
+      "fn": 11,
+      "fp": 8,
+      "tn": 25,
+      "n_failure": 103,
+      "n_success": 33,
+      "recall": 0.8932038834951457,
+      "recall_ci95": [
+        0.8169429820557029,
+        0.9454683826122532
+      ],
+      "false_alarm_rate": 0.24242424242424243,
+      "false_alarm_rate_ci95": [
+        0.11092329955883948,
+        0.4225893177117019
+      ],
+      "precision": 0.92
+    },
+    {
+      "threshold": 0.706,
+      "tp": 87,
+      "fn": 16,
+      "fp": 7,
+      "tn": 26,
+      "n_failure": 103,
+      "n_success": 33,
+      "recall": 0.8446601941747572,
+      "recall_ci95": [
+        0.7600289748636503,
+        0.9085227606267159
+      ],
+      "false_alarm_rate": 0.21212121212121213,
+      "false_alarm_rate_ci95": [
+        0.08980424454270132,
+        0.3890809196741135
+      ],
+      "precision": 0.925531914893617
+    },
+    {
+      "threshold": 0.72,
+      "tp": 87,
+      "fn": 16,
+      "fp": 7,
+      "tn": 26,
+      "n_failure": 103,
+      "n_success": 33,
+      "recall": 0.8446601941747572,
+      "recall_ci95": [
+        0.7600289748636503,
+        0.9085227606267159
+      ],
+      "false_alarm_rate": 0.21212121212121213,
+      "false_alarm_rate_ci95": [
+        0.08980424454270132,
+        0.3890809196741135
+      ],
+      "precision": 0.925531914893617
+    },
+    {
+      "threshold": 0.804,
+      "tp": 55,
+      "fn": 48,
+      "fp": 2,
+      "tn": 31,
+      "n_failure": 103,
+      "n_success": 33,
+      "recall": 0.5339805825242718,
+      "recall_ci95": [
+        0.43304170891877064,
+        0.6329147862910233
+      ],
+      "false_alarm_rate": 0.06060606060606061,
+      "false_alarm_rate_ci95": [
+        0.0074258377422598025,
+        0.20226431252635502
+      ],
+      "precision": 0.9649122807017544
+    },
+    {
+      "threshold": 1.0,
+      "tp": 0,
+      "fn": 103,
+      "fp": 0,
+      "tn": 33,
+      "n_failure": 103,
+      "n_success": 33,
+      "recall": 0.0,
+      "recall_ci95": [
+        0.0,
+        0.03518061757434017
+      ],
+      "false_alarm_rate": 0.0,
+      "false_alarm_rate_ci95": [
+        0.0,
+        0.10576281007457927
+      ],
+      "precision": null,
+      "note": "above highest level: never alarms"
+    }
+  ],
+  "episodes": [
+    {
+      "episode_id": "ep_0001",
+      "outcome": "failure",
+      "max_risk": 0.6,
+      "first_flag_step_at_configured_threshold": 50
+    },
+    {
+      "episode_id": "ep_0003",
+      "outcome": "failure",
+      "max_risk": 0.804,
+      "first_flag_step_at_configured_threshold": 26
+    },
+    {
+      "episode_id": "ep_0004",
+      "outcome": "failure",
+      "max_risk": 0.4,
+      "first_flag_step_at_configured_threshold": 21
+    },
+    {
+      "episode_id": "ep_0005",
+      "outcome": "failure",
+      "max_risk": 0.72,
+      "first_flag_step_at_configured_threshold": 37
+    },
+    {
+      "episode_id": "ep_0006",
+      "outcome": "failure",
+      "max_risk": 0.804,
+      "first_flag_step_at_configured_threshold": 21
+    },
+    {
+      "episode_id": "ep_0009",
+      "outcome": "failure",
+      "max_risk": 0.804,
+      "first_flag_step_at_configured_threshold": 22
+    },
+    {
+      "episode_id": "ep_0011",
+      "outcome": "success",
+      "max_risk": 0.0,
+      "first_flag_step_at_configured_threshold": null
+    },
+    {
+      "episode_id": "ep_0017",
+      "outcome": "failure",
+      "max_risk": 0.804,
+      "first_flag_step_at_configured_threshold": 12
+    },
+    {
+      "episode_id": "ep_0019",
+      "outcome": "failure",
+      "max_risk": 0.804,
+      "first_flag_step_at_configured_threshold": 19
+    },
+    {
+      "episode_id": "ep_0022",
+      "outcome": "success",
+      "max_risk": 0.804,
+      "first_flag_step_at_configured_threshold": 19
+    },
+    {
+      "episode_id": "ep_0023",
+      "outcome": "failure",
+      "max_risk": 0.804,
+      "first_flag_step_at_configured_threshold": 23
+    },
+    {
+      "episode_id": "ep_0026",
+      "outcome": "failure",
+      "max_risk": 0.804,
+      "first_flag_step_at_configured_threshold": 9
+    },
+    {
+      "episode_id": "ep_0028",
+      "outcome": "success",
+      "max_risk": 0.0,
+      "first_flag_step_at_configured_threshold": null
+    },
+    {
+      "episode_id": "ep_0029",
+      "outcome": "failure",
+      "max_risk": 0.72,
+      "first_flag_step_at_configured_threshold": 30
+    },
+    {
+      "episode_id": "ep_0032",
+      "outcome": "failure",
+      "max_risk": 0.804,
+      "first_flag_step_at_configured_threshold": 30
+    },
+    {
+      "episode_id": "ep_0033",
+      "outcome": "failure",
+      "max_risk": 0.804,
+      "first_flag_step_at_configured_threshold": 33
+    },
+    {
+      "episode_id": "ep_0034",
+      "outcome": "failure",
+      "max_risk": 0.72,
+      "first_flag_step_at_configured_threshold": 19
+    },
+    {
+      "episode_id": "ep_0036",
+      "outcome": "failure",
+      "max_risk": 0.72,
+      "first_flag_step_at_configured_threshold": 19
+    },
+    {
+      "episode_id": "ep_0037",
+      "outcome": "failure",
+      "max_risk": 0.804,
+      "first_flag_step_at_configured_threshold": 20
+    },
+    {
+      "episode_id": "ep_0039",
+      "outcome": "failure",
+      "max_risk": 0.804,
+      "first_flag_step_at_configured_threshold": 25
+    },
+    {
+      "episode_id": "ep_0040",
+      "outcome": "failure",
+      "max_risk": 0.804,
+      "first_flag_step_at_configured_threshold": 22
+    },
+    {
+      "episode_id": "ep_0041",
+      "outcome": "failure",
+      "max_risk": 0.804,
+      "first_flag_step_at_configured_threshold": 6
+    },
+    {
+      "episode_id": "ep_0044",
+      "outcome": "failure",
+      "max_risk": 0.804,
+      "first_flag_step_at_configured_threshold": 15
+    },
+    {
+      "episode_id": "ep_0045",
+      "outcome": "failure",
+      "max_risk": 0.804,
+      "first_flag_step_at_configured_threshold": 31
+    },
+    {
+      "episode_id": "ep_0049",
+      "outcome": "failure",
+      "max_risk": 0.804,
+      "first_flag_step_at_configured_threshold": 28
+    },
+    {
+      "episode_id": "ep_0051",
+      "outcome": "failure",
+      "max_risk": 0.72,
+      "first_flag_step_at_configured_threshold": 14
+    },
+    {
+      "episode_id": "ep_0055",
+      "outcome": "success",
+      "max_risk": 0.0,
+      "first_flag_step_at_configured_threshold": null
+    },
+    {
+      "episode_id": "ep_0056",
+      "outcome": "failure",
+      "max_risk": 0.804,
+      "first_flag_step_at_configured_threshold": 23
+    },
+    {
+      "episode_id": "ep_0058",
+      "outcome": "failure",
+      "max_risk": 0.72,
+      "first_flag_step_at_configured_threshold": 24
+    },
+    {
+      "episode_id": "ep_0059",
+      "outcome": "failure",
+      "max_risk": 0.804,
+      "first_flag_step_at_configured_threshold": 24
+    },
+    {
+      "episode_id": "ep_0063",
+      "outcome": "success",
+      "max_risk": 0.0,
+      "first_flag_step_at_configured_threshold": null
+    },
+    {
+      "episode_id": "ep_0064",
+      "outcome": "failure",
+      "max_risk": 0.72,
+      "first_flag_step_at_configured_threshold": 47
+    },
+    {
+      "episode_id": "ep_0065",
+      "outcome": "failure",
+      "max_risk": 0.804,
+      "first_flag_step_at_configured_threshold": 23
+    },
+    {
+      "episode_id": "ep_0067",
+      "outcome": "failure",
+      "max_risk": 0.72,
+      "first_flag_step_at_configured_threshold": 44
+    },
+    {
+      "episode_id": "ep_0068",
+      "outcome": "success",
+      "max_risk": 0.0,
+      "first_flag_step_at_configured_threshold": null
+    },
+    {
+      "episode_id": "ep_0069",
+      "outcome": "failure",
+      "max_risk": 0.804,
+      "first_flag_step_at_configured_threshold": 22
+    },
+    {
+      "episode_id": "ep_0070",
+      "outcome": "failure",
+      "max_risk": 0.804,
+      "first_flag_step_at_configured_threshold": 16
+    },
+    {
+      "episode_id": "ep_0072",
+      "outcome": "success",
+      "max_risk": 0.0,
+      "first_flag_step_at_configured_threshold": null
+    },
+    {
+      "episode_id": "ep_0073",
+      "outcome": "failure",
+      "max_risk": 0.72,
+      "first_flag_step_at_configured_threshold": 35
+    },
+    {
+      "episode_id": "ep_0075",
+      "outcome": "failure",
+      "max_risk": 0.6,
+      "first_flag_step_at_configured_threshold": 28
+    },
+    {
+      "episode_id": "ep_0076",
+      "outcome": "failure",
+      "max_risk": 0.804,
+      "first_flag_step_at_configured_threshold": 13
+    },
+    {
+      "episode_id": "ep_0077",
+      "outcome": "failure",
+      "max_risk": 0.804,
+      "first_flag_step_at_configured_threshold": 16
+    },
+    {
+      "episode_id": "ep_0082",
+      "outcome": "failure",
+      "max_risk": 0.3,
+      "first_flag_step_at_configured_threshold": null
+    },
+    {
+      "episode_id": "ep_0084",
+      "outcome": "failure",
+      "max_risk": 0.72,
+      "first_flag_step_at_configured_threshold": 25
+    },
+    {
+      "episode_id": "ep_0085",
+      "outcome": "failure",
+      "max_risk": 0.804,
+      "first_flag_step_at_configured_threshold": 13
+    },
+    {
+      "episode_id": "ep_0086",
+      "outcome": "failure",
+      "max_risk": 0.804,
+      "first_flag_step_at_configured_threshold": 18
+    },
+    {
+      "episode_id": "ep_0088",
+      "outcome": "success",
+      "max_risk": 0.0,
+      "first_flag_step_at_configured_threshold": null
+    },
+    {
+      "episode_id": "ep_0089",
+      "outcome": "failure",
+      "max_risk": 0.72,
+      "first_flag_step_at_configured_threshold": 22
+    },
+    {
+      "episode_id": "ep_0090",
+      "outcome": "failure",
+      "max_risk": 0.804,
+      "first_flag_step_at_configured_threshold": 28
+    },
+    {
+      "episode_id": "ep_0093",
+      "outcome": "failure",
+      "max_risk": 0.804,
+      "first_flag_step_at_configured_threshold": 15
+    },
+    {
+      "episode_id": "ep_0095",
+      "outcome": "success",
+      "max_risk": 0.3,
+      "first_flag_step_at_configured_threshold": null
+    },
+    {
+      "episode_id": "ep_0096",
+      "outcome": "success",
+      "max_risk": 0.0,
+      "first_flag_step_at_configured_threshold": null
+    },
+    {
+      "episode_id": "ep_0097",
+      "outcome": "failure",
+      "max_risk": 0.6,
+      "first_flag_step_at_configured_threshold": 40
+    },
+    {
+      "episode_id": "ep_0100",
+      "outcome": "failure",
+      "max_risk": 0.72,
+      "first_flag_step_at_configured_threshold": 36
+    },
+    {
+      "episode_id": "ep_0101",
+      "outcome": "failure",
+      "max_risk": 0.804,
+      "first_flag_step_at_configured_threshold": 15
+    },
+    {
+      "episode_id": "ep_0102",
+      "outcome": "success",
+      "max_risk": 0.0,
+      "first_flag_step_at_configured_threshold": null
+    },
+    {
+      "episode_id": "ep_0106",
+      "outcome": "success",
+      "max_risk": 0.0,
+      "first_flag_step_at_configured_threshold": null
+    },
+    {
+      "episode_id": "ep_0109",
+      "outcome": "failure",
+      "max_risk": 0.72,
+      "first_flag_step_at_configured_threshold": 24
+    },
+    {
+      "episode_id": "ep_0112",
+      "outcome": "success",
+      "max_risk": 0.72,
+      "first_flag_step_at_configured_threshold": 9
+    },
+    {
+      "episode_id": "ep_0113",
+      "outcome": "success",
+      "max_risk": 0.0,
+      "first_flag_step_at_configured_threshold": null
+    },
+    {
+      "episode_id": "ep_0114",
+      "outcome": "failure",
+      "max_risk": 0.3,
+      "first_flag_step_at_configured_threshold": null
+    },
+    {
+      "episode_id": "ep_0120",
+      "outcome": "failure",
+      "max_risk": 0.0,
+      "first_flag_step_at_configured_threshold": null
+    },
+    {
+      "episode_id": "ep_0121",
+      "outcome": "failure",
+      "max_risk": 0.72,
+      "first_flag_step_at_configured_threshold": 38
+    },
+    {
+      "episode_id": "ep_0123",
+      "outcome": "failure",
+      "max_risk": 0.804,
+      "first_flag_step_at_configured_threshold": 25
+    },
+    {
+      "episode_id": "ep_0133",
+      "outcome": "failure",
+      "max_risk": 0.72,
+      "first_flag_step_at_configured_threshold": 46
+    },
+    {
+      "episode_id": "ep_0134",
+      "outcome": "failure",
+      "max_risk": 0.72,
+      "first_flag_step_at_configured_threshold": 34
+    },
+    {
+      "episode_id": "ep_0135",
+      "outcome": "success",
+      "max_risk": 0.3,
+      "first_flag_step_at_configured_threshold": null
+    },
+    {
+      "episode_id": "ep_0137",
+      "outcome": "success",
+      "max_risk": 0.0,
+      "first_flag_step_at_configured_threshold": null
+    },
+    {
+      "episode_id": "ep_0138",
+      "outcome": "failure",
+      "max_risk": 0.804,
+      "first_flag_step_at_configured_threshold": 16
+    },
+    {
+      "episode_id": "ep_0139",
+      "outcome": "success",
+      "max_risk": 0.804,
+      "first_flag_step_at_configured_threshold": 15
+    },
+    {
+      "episode_id": "ep_0140",
+      "outcome": "failure",
+      "max_risk": 0.6,
+      "first_flag_step_at_configured_threshold": 28
+    },
+    {
+      "episode_id": "ep_0143",
+      "outcome": "success",
+      "max_risk": 0.72,
+      "first_flag_step_at_configured_threshold": 21
+    },
+    {
+      "episode_id": "ep_0146",
+      "outcome": "failure",
+      "max_risk": 0.804,
+      "first_flag_step_at_configured_threshold": 25
+    },
+    {
+      "episode_id": "ep_0147",
+      "outcome": "failure",
+      "max_risk": 0.804,
+      "first_flag_step_at_configured_threshold": 18
+    },
+    {
+      "episode_id": "ep_0152",
+      "outcome": "failure",
+      "max_risk": 0.72,
+      "first_flag_step_at_configured_threshold": 40
+    },
+    {
+      "episode_id": "ep_0155",
+      "outcome": "success",
+      "max_risk": 0.0,
+      "first_flag_step_at_configured_threshold": null
+    },
+    {
+      "episode_id": "ep_0158",
+      "outcome": "failure",
+      "max_risk": 0.3,
+      "first_flag_step_at_configured_threshold": null
+    },
+    {
+      "episode_id": "ep_0159",
+      "outcome": "failure",
+      "max_risk": 0.804,
+      "first_flag_step_at_configured_threshold": 12
+    },
+    {
+      "episode_id": "ep_0164",
+      "outcome": "failure",
+      "max_risk": 0.804,
+      "first_flag_step_at_configured_threshold": 14
+    },
+    {
+      "episode_id": "ep_0166",
+      "outcome": "failure",
+      "max_risk": 0.3,
+      "first_flag_step_at_configured_threshold": null
+    },
+    {
+      "episode_id": "ep_0167",
+      "outcome": "failure",
+      "max_risk": 0.804,
+      "first_flag_step_at_configured_threshold": 34
+    },
+    {
+      "episode_id": "ep_0169",
+      "outcome": "success",
+      "max_risk": 0.0,
+      "first_flag_step_at_configured_threshold": null
+    },
+    {
+      "episode_id": "ep_0170",
+      "outcome": "failure",
+      "max_risk": 0.804,
+      "first_flag_step_at_configured_threshold": 17
+    },
+    {
+      "episode_id": "ep_0171",
+      "outcome": "failure",
+      "max_risk": 0.72,
+      "first_flag_step_at_configured_threshold": 23
+    },
+    {
+      "episode_id": "ep_0173",
+      "outcome": "failure",
+      "max_risk": 0.804,
+      "first_flag_step_at_configured_threshold": 25
+    },
+    {
+      "episode_id": "ep_0174",
+      "outcome": "failure",
+      "max_risk": 0.804,
+      "first_flag_step_at_configured_threshold": 17
+    },
+    {
+      "episode_id": "ep_0175",
+      "outcome": "failure",
+      "max_risk": 0.804,
+      "first_flag_step_at_configured_threshold": 26
+    },
+    {
+      "episode_id": "ep_0176",
+      "outcome": "failure",
+      "max_risk": 0.804,
+      "first_flag_step_at_configured_threshold": 18
+    },
+    {
+      "episode_id": "ep_0177",
+      "outcome": "failure",
+      "max_risk": 0.72,
+      "first_flag_step_at_configured_threshold": 31
+    },
+    {
+      "episode_id": "ep_0178",
+      "outcome": "failure",
+      "max_risk": 0.804,
+      "first_flag_step_at_configured_threshold": 27
+    },
+    {
+      "episode_id": "ep_0180",
+      "outcome": "failure",
+      "max_risk": 0.6,
+      "first_flag_step_at_configured_threshold": 50
+    },
+    {
+      "episode_id": "ep_0181",
+      "outcome": "success",
+      "max_risk": 0.72,
+      "first_flag_step_at_configured_threshold": 26
+    },
+    {
+      "episode_id": "ep_0183",
+      "outcome": "failure",
+      "max_risk": 0.72,
+      "first_flag_step_at_configured_threshold": 24
+    },
+    {
+      "episode_id": "ep_0184",
+      "outcome": "failure",
+      "max_risk": 0.72,
+      "first_flag_step_at_configured_threshold": 20
+    },
+    {
+      "episode_id": "ep_0187",
+      "outcome": "failure",
+      "max_risk": 0.72,
+      "first_flag_step_at_configured_threshold": 32
+    },
+    {
+      "episode_id": "ep_0188",
+      "outcome": "success",
+      "max_risk": 0.0,
+      "first_flag_step_at_configured_threshold": null
+    },
+    {
+      "episode_id": "ep_0189",
+      "outcome": "failure",
+      "max_risk": 0.804,
+      "first_flag_step_at_configured_threshold": 27
+    },
+    {
+      "episode_id": "ep_0190",
+      "outcome": "success",
+      "max_risk": 0.72,
+      "first_flag_step_at_configured_threshold": 9
+    },
+    {
+      "episode_id": "ep_0193",
+      "outcome": "success",
+      "max_risk": 0.0,
+      "first_flag_step_at_configured_threshold": null
+    },
+    {
+      "episode_id": "ep_0197",
+      "outcome": "failure",
+      "max_risk": 0.72,
+      "first_flag_step_at_configured_threshold": 27
+    },
+    {
+      "episode_id": "ep_0200",
+      "outcome": "success",
+      "max_risk": 0.0,
+      "first_flag_step_at_configured_threshold": null
+    },
+    {
+      "episode_id": "ep_0203",
+      "outcome": "failure",
+      "max_risk": 0.804,
+      "first_flag_step_at_configured_threshold": 36
+    },
+    {
+      "episode_id": "ep_0204",
+      "outcome": "failure",
+      "max_risk": 0.804,
+      "first_flag_step_at_configured_threshold": 18
+    },
+    {
+      "episode_id": "ep_0208",
+      "outcome": "success",
+      "max_risk": 0.0,
+      "first_flag_step_at_configured_threshold": null
+    },
+    {
+      "episode_id": "ep_0212",
+      "outcome": "failure",
+      "max_risk": 0.804,
+      "first_flag_step_at_configured_threshold": 24
+    },
+    {
+      "episode_id": "ep_0213",
+      "outcome": "failure",
+      "max_risk": 0.72,
+      "first_flag_step_at_configured_threshold": 32
+    },
+    {
+      "episode_id": "ep_0215",
+      "outcome": "failure",
+      "max_risk": 0.0,
+      "first_flag_step_at_configured_threshold": null
+    },
+    {
+      "episode_id": "ep_0216",
+      "outcome": "failure",
+      "max_risk": 0.804,
+      "first_flag_step_at_configured_threshold": 10
+    },
+    {
+      "episode_id": "ep_0221",
+      "outcome": "failure",
+      "max_risk": 0.72,
+      "first_flag_step_at_configured_threshold": 36
+    },
+    {
+      "episode_id": "ep_0224",
+      "outcome": "failure",
+      "max_risk": 0.72,
+      "first_flag_step_at_configured_threshold": 16
+    },
+    {
+      "episode_id": "ep_0229",
+      "outcome": "failure",
+      "max_risk": 0.804,
+      "first_flag_step_at_configured_threshold": 34
+    },
+    {
+      "episode_id": "ep_0230",
+      "outcome": "failure",
+      "max_risk": 0.72,
+      "first_flag_step_at_configured_threshold": 15
+    },
+    {
+      "episode_id": "ep_0232",
+      "outcome": "failure",
+      "max_risk": 0.804,
+      "first_flag_step_at_configured_threshold": 13
+    },
+    {
+      "episode_id": "ep_0234",
+      "outcome": "failure",
+      "max_risk": 0.804,
+      "first_flag_step_at_configured_threshold": 15
+    },
+    {
+      "episode_id": "ep_0235",
+      "outcome": "failure",
+      "max_risk": 0.804,
+      "first_flag_step_at_configured_threshold": 11
+    },
+    {
+      "episode_id": "ep_0240",
+      "outcome": "failure",
+      "max_risk": 0.3,
+      "first_flag_step_at_configured_threshold": null
+    },
+    {
+      "episode_id": "ep_0241",
+      "outcome": "failure",
+      "max_risk": 0.72,
+      "first_flag_step_at_configured_threshold": 10
+    },
+    {
+      "episode_id": "ep_0242",
+      "outcome": "failure",
+      "max_risk": 0.0,
+      "first_flag_step_at_configured_threshold": null
+    },
+    {
+      "episode_id": "ep_0244",
+      "outcome": "success",
+      "max_risk": 0.0,
+      "first_flag_step_at_configured_threshold": null
+    },
+    {
+      "episode_id": "ep_0247",
+      "outcome": "success",
+      "max_risk": 0.72,
+      "first_flag_step_at_configured_threshold": 7
+    },
+    {
+      "episode_id": "ep_0248",
+      "outcome": "failure",
+      "max_risk": 0.3,
+      "first_flag_step_at_configured_threshold": null
+    },
+    {
+      "episode_id": "ep_0251",
+      "outcome": "failure",
+      "max_risk": 0.804,
+      "first_flag_step_at_configured_threshold": 34
+    },
+    {
+      "episode_id": "ep_0253",
+      "outcome": "failure",
+      "max_risk": 0.804,
+      "first_flag_step_at_configured_threshold": 32
+    },
+    {
+      "episode_id": "ep_0254",
+      "outcome": "success",
+      "max_risk": 0.0,
+      "first_flag_step_at_configured_threshold": null
+    },
+    {
+      "episode_id": "ep_0259",
+      "outcome": "success",
+      "max_risk": 0.0,
+      "first_flag_step_at_configured_threshold": null
+    },
+    {
+      "episode_id": "ep_0260",
+      "outcome": "success",
+      "max_risk": 0.6,
+      "first_flag_step_at_configured_threshold": 16
+    },
+    {
+      "episode_id": "ep_0261",
+      "outcome": "success",
+      "max_risk": 0.0,
+      "first_flag_step_at_configured_threshold": null
+    },
+    {
+      "episode_id": "ep_0262",
+      "outcome": "failure",
+      "max_risk": 0.804,
+      "first_flag_step_at_configured_threshold": 18
+    },
+    {
+      "episode_id": "ep_0263",
+      "outcome": "failure",
+      "max_risk": 0.72,
+      "first_flag_step_at_configured_threshold": 27
+    },
+    {
+      "episode_id": "ep_0264",
+      "outcome": "failure",
+      "max_risk": 0.804,
+      "first_flag_step_at_configured_threshold": 25
+    },
+    {
+      "episode_id": "ep_0267",
+      "outcome": "failure",
+      "max_risk": 0.72,
+      "first_flag_step_at_configured_threshold": 23
+    },
+    {
+      "episode_id": "ep_0272",
+      "outcome": "failure",
+      "max_risk": 0.804,
+      "first_flag_step_at_configured_threshold": 34
+    },
+    {
+      "episode_id": "ep_0276",
+      "outcome": "failure",
+      "max_risk": 0.72,
+      "first_flag_step_at_configured_threshold": 25
+    },
+    {
+      "episode_id": "ep_0280",
+      "outcome": "success",
+      "max_risk": 0.0,
+      "first_flag_step_at_configured_threshold": null
+    },
+    {
+      "episode_id": "ep_0281",
+      "outcome": "failure",
+      "max_risk": 0.72,
+      "first_flag_step_at_configured_threshold": 37
+    },
+    {
+      "episode_id": "ep_0282",
+      "outcome": "failure",
+      "max_risk": 0.0,
+      "first_flag_step_at_configured_threshold": null
+    }
+  ]
+}
