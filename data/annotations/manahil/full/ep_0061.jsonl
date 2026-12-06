@@ -1,0 +1,1 @@
+{"record_type": "episode_annotation", "guideline_version": "1.1", "episode_id": "ep_0061", "annotator": "manahil", "raw_outcome": "success", "episode_label": "success", "termination_reason": "task_completed", "all_steps_reviewed": true, "patterns": [], "notes": "The agent successfully picks up dishsponge 3, cleans it at the sinkbasin, and returns it to the cart."}
