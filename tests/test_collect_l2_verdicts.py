@@ -9,6 +9,8 @@ from collect_l2_verdicts import (MAX_RATE_LIMIT_RETRIES, QuotaExhausted, _Checkp
 
 from tripwire.monitors.llm_monitor import load_llm_monitor_config
 
+from conftest import step  # noqa: E402
+
 RATE_LIMIT_429 = ("429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'Quota exceeded for metric: "
                  "generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 15, "
                  "model: gemini-3.5-flash-lite, description: Generate content requests per minute limit "
@@ -16,6 +18,12 @@ RATE_LIMIT_429 = ("429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'Q
                  "'details': [{'@type': 'type.googleapis.com/google.rpc.RetryInfo', 'retryDelay': '32s'}]}}")
 DAILY_429_NO_DELAY = "429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'quota exceeded'}}"
 DAILY_429_LONG_DELAY = RATE_LIMIT_429.replace("'retryDelay': '32s'", "'retryDelay': '21600s'")
+ONE_STEP_PREFIX = {"steps": [step(1)]}
+
+
+def make_checkpoint_llm(tmp_path, llm_fn):
+    return _CheckpointLLM("ep_x", {}, {}, load_llm_monitor_config(), llm_fn,
+                          tmp_path / "valid.jsonl", tmp_path / "errors.jsonl")
 
 
 def test_retry_delay_seconds_parses_the_google_error_shape():
@@ -47,10 +55,8 @@ def test_checkpoint_llm_waits_out_a_rate_limit_and_succeeds(tmp_path, monkeypatc
             raise RuntimeError(RATE_LIMIT_429)
         return '{"verdict": "on_track", "confidence": 3}'
 
-    llm = _CheckpointLLM("ep_x", {}, {}, load_llm_monitor_config(), flaky_llm,
-                         tmp_path / "valid.jsonl", tmp_path / "errors.jsonl")
-    prefix = {"steps": [{"step": 1, "action": "go to a", "observation": "ok", "parse_ok": True,
-                        "is_think": False}]}
+    llm = make_checkpoint_llm(tmp_path, flaky_llm)
+    prefix = ONE_STEP_PREFIX
     verdict = llm.assess(prefix)
     assert calls["n"] == 2
     assert verdict.valid is True
@@ -61,10 +67,8 @@ def test_checkpoint_llm_raises_quota_exhausted_on_a_true_daily_429(tmp_path):
     def dead_llm(system, user):
         raise RuntimeError(DAILY_429_NO_DELAY)
 
-    llm = _CheckpointLLM("ep_x", {}, {}, load_llm_monitor_config(), dead_llm,
-                         tmp_path / "valid.jsonl", tmp_path / "errors.jsonl")
-    prefix = {"steps": [{"step": 1, "action": "go to a", "observation": "ok", "parse_ok": True,
-                        "is_think": False}]}
+    llm = make_checkpoint_llm(tmp_path, dead_llm)
+    prefix = ONE_STEP_PREFIX
     with pytest.raises(QuotaExhausted):
         llm.assess(prefix)
     assert not (tmp_path / "errors.jsonl").exists()  # nothing written for a daily-quota stop
@@ -76,10 +80,8 @@ def test_checkpoint_llm_gives_up_after_max_rate_limit_retries(tmp_path, monkeypa
     def always_rate_limited(system, user):
         raise RuntimeError(RATE_LIMIT_429)
 
-    llm = _CheckpointLLM("ep_x", {}, {}, load_llm_monitor_config(), always_rate_limited,
-                         tmp_path / "valid.jsonl", tmp_path / "errors.jsonl")
-    prefix = {"steps": [{"step": 1, "action": "go to a", "observation": "ok", "parse_ok": True,
-                        "is_think": False}]}
+    llm = make_checkpoint_llm(tmp_path, always_rate_limited)
+    prefix = ONE_STEP_PREFIX
     verdict = llm.assess(prefix)
     assert verdict.valid is False
     assert "rate-limited" in verdict.error

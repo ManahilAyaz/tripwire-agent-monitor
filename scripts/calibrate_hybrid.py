@@ -18,20 +18,15 @@ threshold (calibration_common.select_by_youdens_j).
 from __future__ import annotations
 
 import argparse
-import csv
 import json
 import sys
 from pathlib import Path
 
 from tripwire.eval.hybrid_calibration import (RAW_DIR, ROOT, VERDICT_LOG, load_verdict_log, min_detectable_bounds,
-                                              read_ids, score_split, select_by_youdens_j, threshold_candidates,
-                                              threshold_table)
+                                              print_threshold_table, read_ids, score_split, select_by_youdens_j,
+                                              threshold_candidates, threshold_table, write_thresholds_csv)
 from tripwire.monitors.fusion import load_fusion_config
 from tripwire.paths import resolve_output_dir
-
-
-def _fmt(x):
-    return "n/a" if x is None else f"{x:.3f}"
 
 
 def main(argv=None) -> int:
@@ -92,23 +87,11 @@ def main(argv=None) -> int:
     }
     out_dir = resolve_output_dir(a.out_dir)
     (out_dir / "t35_hybrid_calibration.json").write_text(json.dumps(out, indent=2) + "\n", encoding="utf-8")
-    with (out_dir / "t35_hybrid_thresholds.csv").open("w", newline="", encoding="utf-8") as f:
-        w = csv.writer(f)
-        w.writerow(["threshold", "tp", "fn", "fp", "tn", "recall", "recall_ci_lo", "recall_ci_hi",
-                    "false_alarm_rate", "far_ci_lo", "far_ci_hi", "precision"])
-        for r in table:
-            rc, fc = r["recall_ci95"], r["false_alarm_rate_ci95"]
-            w.writerow([r["threshold"], r["tp"], r["fn"], r["fp"], r["tn"], r["recall"], rc[0], rc[1],
-                        r["false_alarm_rate"], fc[0], fc[1], r["precision"]])
+    write_thresholds_csv(out_dir / "t35_hybrid_thresholds.csv", table)
 
     print(f"calibration split: {len(eps)} episodes ({n_f} failure, {n_s} success); configured alarm_threshold "
           f"{cfg.alarm_threshold} behaves as the {current_level:.3f} level")
-    print(f"{'thr':>8} {'TP':>4} {'FN':>4} {'FP':>3} {'TN':>3}  {'recall [95% CP]':<26} {'false-alarm [95% CP]':<26}")
-    for r in table:
-        rc, fc = r["recall_ci95"], r["false_alarm_rate_ci95"]
-        mark = "  <- current config" if r["threshold"] == current_level else ""
-        print(f"{r['threshold']:>8.3f} {r['tp']:>4} {r['fn']:>4} {r['fp']:>3} {r['tn']:>3}  "
-              f"{_fmt(r['recall'])} [{rc[0]:.3f},{rc[1]:.3f}]   {_fmt(r['false_alarm_rate'])} [{fc[0]:.3f},{fc[1]:.3f}]{mark}")
+    print_threshold_table(table, current_level)
     print(f"selected threshold {selected_row['threshold']:.3f} by Youden's J (fallback - proposal's <=10% "
           f"false-alarm target at 95% CP is infeasible with {n_s} calibration successes). Wrote", out_dir)
     return 0

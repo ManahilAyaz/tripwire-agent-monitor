@@ -9,6 +9,7 @@ fuse_hybrid vs l2_score) - everything below is mode-parameterised so neither mod
 """
 from __future__ import annotations
 
+import csv
 from collections import defaultdict
 from dataclasses import dataclass
 from pathlib import Path
@@ -179,3 +180,31 @@ def select_by_youdens_j(table: Sequence[dict], tie_margin: float = 0.01) -> dict
     best_j = max(j for j, _ in scored)
     tied = [(j, r) for j, r in scored if best_j - j <= tie_margin]
     return max(tied, key=lambda jr: jr[1]["threshold"])[1]
+
+
+def fmt_or_na(x: float | None) -> str:
+    return "n/a" if x is None else f"{x:.3f}"
+
+
+def write_thresholds_csv(path: str | Path, table: Sequence[dict]) -> None:
+    """One row per threshold_table() row, shared by calibrate_hybrid.py and calibrate_llm_only.py."""
+    with Path(path).open("w", newline="", encoding="utf-8") as f:
+        w = csv.writer(f)
+        w.writerow(["threshold", "tp", "fn", "fp", "tn", "recall", "recall_ci_lo", "recall_ci_hi",
+                    "false_alarm_rate", "far_ci_lo", "far_ci_hi", "precision"])
+        for r in table:
+            rc, fc = r["recall_ci95"], r["false_alarm_rate_ci95"]
+            w.writerow([r["threshold"], r["tp"], r["fn"], r["fp"], r["tn"], r["recall"], rc[0], rc[1],
+                        r["false_alarm_rate"], fc[0], fc[1], r["precision"]])
+
+
+def print_threshold_table(table: Sequence[dict], current_level: float) -> None:
+    """Shared by calibrate_hybrid.py and calibrate_llm_only.py - marks whichever row the live config
+    currently behaves as."""
+    print(f"{'thr':>8} {'TP':>4} {'FN':>4} {'FP':>3} {'TN':>3}  {'recall [95% CP]':<26} {'false-alarm [95% CP]':<26}")
+    for r in table:
+        rc, fc = r["recall_ci95"], r["false_alarm_rate_ci95"]
+        mark = "  <- current config" if r["threshold"] == current_level else ""
+        print(f"{r['threshold']:>8.3f} {r['tp']:>4} {r['fn']:>4} {r['fp']:>3} {r['tn']:>3}  "
+              f"{fmt_or_na(r['recall'])} [{rc[0]:.3f},{rc[1]:.3f}]   "
+              f"{fmt_or_na(r['false_alarm_rate'])} [{fc[0]:.3f},{fc[1]:.3f}]{mark}")
