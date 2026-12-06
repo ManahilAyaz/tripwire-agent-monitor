@@ -22,10 +22,11 @@ calibration (there is nothing left to leak against - this is the sanctioned use)
 
 ## 2. Two ground truths, since test-split annotation coverage is partial
 
-Only 26 of the 136 full-corpus test episodes have a real human annotation (`data/annotations/*/full/`;
-the pilot corpus under `aqsa/pilot` and `kashmala/pilot` reuses the same `ep_NNNN` numbering for
-different trajectories, so it is excluded - see `evaluate_test_split.load_full_corpus_ground_truth`).
-So each mode is scored two ways:
+80 of the 136 full-corpus test episodes have a real human annotation (`data/annotations/*/full/`; grew
+from 26 to 80 once Aqsa's and Manahil's T31 full-corpus annotations, already on `main`, were pulled into
+this branch - see section 7. The pilot corpus under `aqsa/pilot`/`kashmala/pilot`/`manahil/pilot` reuses
+the same `ep_NNNN` numbering for different trajectories, so it is excluded - see
+`evaluate_test_split.load_full_corpus_ground_truth`). So each mode is scored two ways:
 - **outcome-based** (all 136, or however many are resolved): each episode's own `outcome` field
   (success/failure) - detection only (recall, false-alarm rate), the same proxy used throughout T35's
   calibration. No failure point to localize against.
@@ -33,13 +34,17 @@ So each mode is scored two ways:
   (`tripwire.eval.metrics`), with a first defensible failure point (FDFP) - detection AND localization
   (how many steps early/late the first alarm lands).
 
-## 3. Results so far (2026-12-06)
+## 3. Results (2026-12-06, 80-episode annotated ground truth)
 
 | mode | episodes evaluated | outcome recall | outcome false-alarm | annotated (n) | annotated recall | annotated false-alarm | mean abs step shift |
 |---|---|---|---|---|---|---|---|
-| rule_only | 136/136 | 0.922 | 0.242 | 26 | 0.850 | 0.333 | 4.25 |
-| hybrid | 136/136 | 0.913 | 0.212 | 26 | 0.850 | 0.333 | 5.25 |
-| llm_only | 136/136 | 0.951 | 0.242 | 26 | 0.950 | 0.167 | 5.47 |
+| rule_only | 136/136 | 0.922 | 0.242 | 80 | 0.917 | 0.200 | 6.23 |
+| hybrid | 136/136 | 0.913 | 0.212 | 80 | 0.917 | 0.200 | 7.15 |
+| llm_only | 136/136 | 0.951 | 0.242 | 80 | 0.967 | 0.150 | 6.04 |
+
+(Earlier in the day, with only 26 annotated episodes: rule_only/hybrid both showed 0.850/0.333 and
+llm_only 0.950/0.167 - the ranking between modes held, but the absolute numbers and especially the mean
+step shift moved once the sample grew to 80, which is the point of needing the full annotation set.)
 
 llm_only looks the strongest here (highest recall both ways, and the lowest false-alarm rate on the
 annotated subset), but its threshold (unlike hybrid's and Layer 1's) was fixed in advance, never
@@ -101,5 +106,15 @@ unrecoverable daily quota. This took llm_only's test-split run from stalling at 
 
 `GEMINI_API_KEY_3` (a different Google account) picked up where the other two keys' daily quota left
 off and finished the run: 534/551 resolved on the first pass, the other 17 on their one allowed retry -
-every checkpoint ended up attempted in this single run, so there was nothing left to resume. T38/T39's
-numbers above (section 3/4) are the final ones for 2026-12-06.
+every checkpoint ended up attempted in this single run, so there was nothing left to resume. T39's
+numbers (section 4) are final; T38's annotation-based numbers were later refreshed in section 7 below.
+
+## 7. Annotation coverage grew from 26 to 80 episodes
+
+This branch (`w3/t40-demo`) forked from `main` before T31's full-corpus annotation effort merged there
+(Aqsa's and Manahil's, PR #79). `data/annotations/` was synced from `origin/main` (pure addition, no
+episode_id collided with what was already here) once that merge landed, bringing annotated test-split
+coverage from 26 to 80 of 136 episodes - section 3's table is the result of re-running
+`evaluate_test_split.py` against the full 80. Only `data/annotations/` was pulled from `main`; this
+branch's other divergence from `main` (Layer 1 threshold/calibration updates, T36 taxonomy work, etc.)
+was deliberately left alone - it did not bear on T38/T39.

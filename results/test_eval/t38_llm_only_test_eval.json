@@ -17,43 +17,43 @@
     "false_alarm_rate": 0.24242424242424243,
     "precision": 0.9245283018867925
   },
-  "n_annotated_and_evaluated": 26,
+  "n_annotated_and_evaluated": 80,
   "annotation_based": {
     "detection": {
-      "n_failure": 20,
-      "n_success": 6,
-      "tp": 19,
-      "fp": 1,
-      "fn": 1,
-      "tn": 5,
-      "precision": 0.95,
-      "recall": 0.95,
-      "f1": 0.95,
-      "false_alarm_rate": 0.16666666666666666,
+      "n_failure": 60,
+      "n_success": 20,
+      "tp": 58,
+      "fp": 3,
+      "fn": 2,
+      "tn": 17,
+      "precision": 0.9508196721311475,
+      "recall": 0.9666666666666667,
+      "f1": 0.9586776859504132,
+      "false_alarm_rate": 0.15,
       "recall_ci95": [
-        0.7512672372279723,
-        0.9987349105020502
+        0.8847189555807483,
+        0.9959373753579065
       ],
       "false_alarm_rate_ci95": [
-        0.00421074451448947,
-        0.6412345789976748
+        0.03207093718546371,
+        0.378926826545314
       ],
-      "n_success_with_recovered_pattern": 2,
-      "alarms_on_recovered_success": 1
+      "n_success_with_recovered_pattern": 4,
+      "alarms_on_recovered_success": 2
     },
     "localization": {
-      "n_failure_without_fdfp": 2,
-      "n_evaluated": 18,
-      "n_detected": 17,
-      "n_early": 8,
-      "n_exact": 2,
-      "n_late": 7,
-      "mean_abs_step_shift": 5.470588235294118,
-      "mean_offset": -1.4705882352941178,
-      "median_offset": 0,
-      "step_accuracy_within_0": 0.1111111111111111,
-      "step_accuracy_within_1": 0.2222222222222222,
-      "step_accuracy_within_2": 0.3333333333333333
+      "n_failure_without_fdfp": 5,
+      "n_evaluated": 55,
+      "n_detected": 54,
+      "n_early": 21,
+      "n_exact": 6,
+      "n_late": 27,
+      "mean_abs_step_shift": 6.037037037037037,
+      "mean_offset": -0.1111111111111111,
+      "median_offset": 0.5,
+      "step_accuracy_within_0": 0.10909090909090909,
+      "step_accuracy_within_1": 0.2,
+      "step_accuracy_within_2": 0.34545454545454546
     }
   }
 }
