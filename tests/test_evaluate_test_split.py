@@ -9,22 +9,7 @@ from evaluate_test_split import first_alarm_step, load_full_corpus_ground_truth 
 
 from tripwire.eval.calibration_common import CalibrationError
 
-
-def step(n, action="go to a", obs="ok", **kw):
-    return {"type": "step", "step": n, "action": action, "observation": obs, "thought": "", "parse_ok": True,
-            "is_think": False, "mapping": "exact", "raw_action": action, **kw}
-
-
-def repeated(n):
-    return [step(i) for i in range(1, n + 1)]
-
-
-def write_episode(tmp_path, episode_id, steps, outcome="failure", task_input="t", initial_observation="o"):
-    lines = [json.dumps(s) for s in steps]
-    lines.append(json.dumps({"type": "episode_summary", "episode_id": episode_id, "outcome": outcome,
-                              "task_input": task_input, "initial_observation": initial_observation,
-                              "num_steps": len(steps)}))
-    (tmp_path / f"{episode_id}.jsonl").write_text("\n".join(lines) + "\n", encoding="utf-8")
+from conftest import repeated, step, write_episode  # noqa: E402,F401
 
 
 def write_annotation(path, episode_id, annotator, label, fdfp=None, recovered=False):

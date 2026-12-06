@@ -32,13 +32,13 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-from tripwire.eval.calibration_common import CalibrationError, ReplayLLM, load_verdict_log  # noqa: E402
+from tripwire.eval.calibration_common import (CalibrationError, ReplayLLM, load_episode_records,  # noqa: E402
+                                               load_verdict_log)
 from tripwire.eval.llm_only_calibration import load_resolved_verdict_log  # noqa: E402
 from tripwire.eval.metrics import build_results, detection_metrics, ground_truth_from_records, localization_metrics  # noqa: E402
 from tripwire.monitors.fusion import TripwireMonitor, load_fusion_config, replay  # noqa: E402
 from tripwire.monitors.llm_monitor import LLMMonitor, load_llm_monitor_config  # noqa: E402
-from tripwire.paths import resolve_output_dir  # noqa: E402
-from tripwire.trajectory.logger import read_jsonl  # noqa: E402
+from tripwire.paths import resolve_config_path, resolve_input_dir, resolve_output_dir  # noqa: E402
 
 TEST_IDS = ROOT / "data" / "splits" / "test_ids.txt"
 RAW_DIR = ROOT / "data" / "raw" / "full"
@@ -51,8 +51,9 @@ VERDICT_LOG_BY_MODE = {
 FAILURE_OUTCOMES = ("failure", "max_steps")
 
 
-def read_ids(path: Path) -> list[str]:
-    return [ln.strip() for ln in path.read_text(encoding="utf-8").splitlines() if ln.strip()]
+def read_ids(path: str | Path) -> list[str]:
+    resolved = resolve_config_path(path)
+    return [ln.strip() for ln in resolved.read_text(encoding="utf-8").splitlines() if ln.strip()]
 
 
 def load_full_corpus_ground_truth(annotations_dir: str | Path) -> dict:
@@ -61,27 +62,21 @@ def load_full_corpus_ground_truth(annotations_dir: str | Path) -> dict:
     scripts/annotate_episode.py's docstring), so a pilot and a full file can share an episode_id without
     being the same episode. Mixing them in would make ground_truth_from_records raise a spurious
     "duplicate annotation" error, or silently pair the wrong annotation with a full-corpus episode."""
+    resolved = resolve_input_dir(annotations_dir)
     records = []
-    for f in sorted(Path(annotations_dir).glob("*/full/*.jsonl")):
+    for f in sorted(resolved.glob("*/full/*.jsonl")):
         records += [json.loads(ln) for ln in f.read_text(encoding="utf-8").splitlines() if ln.strip()]
     return ground_truth_from_records(records)
 
 
-def load_episode(episode_id: str, raw_dir: Path) -> tuple[str | None, str | None, list[dict], str]:
-    records = read_jsonl(raw_dir / f"{episode_id}.jsonl")
-    summary = next((r for r in records if r.get("type") == "episode_summary"), None)
-    if summary is None:
-        raise ValueError(f"{episode_id}: no episode_summary line")
-    steps = [r for r in records if r.get("type") == "step"]
-    return summary.get("task_input"), summary.get("initial_observation"), steps, summary["outcome"]
-
-
-def first_alarm_step(mode: str, episode_id: str, raw_dir: str | Path, verdicts_by_episode: dict[str, list[dict]]
+def first_alarm_step(mode: str, episode_id: str, raw_dir: Path, verdicts_by_episode: dict[str, list[dict]]
                      ) -> tuple[int | None, str]:
-    """(first_alarm_step, outcome). Raises CalibrationError if `mode` needs Layer 2 and the recorded
+    """(first_alarm_step, outcome). `raw_dir` must already be a resolved, validated directory (see
+    tripwire.paths.resolve_input_dir) - this is called once per episode, so resolving here again on
+    every call would be wasted work. Raises CalibrationError if `mode` needs Layer 2 and the recorded
     verdict count for this episode does not match what a fresh replay would call (collection incomplete
     for this episode)."""
-    task_input, initial_observation, steps, outcome = load_episode(episode_id, Path(raw_dir))
+    task_input, initial_observation, steps, outcome = load_episode_records(raw_dir, episode_id)
     if mode == "rule_only":
         monitor = TripwireMonitor(mode="rule_only", task_input=task_input, initial_observation=initial_observation)
     else:
@@ -108,7 +103,8 @@ def main(argv=None) -> int:
     ap.add_argument("--out-dir", default=str(ROOT / "results" / "test_eval"))
     a = ap.parse_args(argv)
 
-    test_ids = read_ids(Path(a.test_ids))
+    test_ids = read_ids(a.test_ids)
+    raw_dir = resolve_input_dir(a.raw_dir)
     if a.mode == "rule_only":
         verdicts_by_episode: dict[str, list[dict]] = {}
     elif a.mode == "hybrid":
@@ -122,7 +118,7 @@ def main(argv=None) -> int:
     pending: list[str] = []
     for episode_id in test_ids:
         try:
-            alarm, outcome = first_alarm_step(a.mode, episode_id, a.raw_dir, verdicts_by_episode)
+            alarm, outcome = first_alarm_step(a.mode, episode_id, raw_dir, verdicts_by_episode)
         except CalibrationError:
             pending.append(episode_id)
             continue

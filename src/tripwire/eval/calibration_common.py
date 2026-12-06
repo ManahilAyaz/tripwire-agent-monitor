@@ -78,17 +78,24 @@ def load_verdict_log(path: str | Path) -> dict[str, list[dict]]:
     return dict(by_episode)
 
 
-def score_episode(mode: str, episode_id: str, raw_dir: str | Path, verdicts_by_episode: dict[str, list[dict]],
-                   fusion_config: FusionConfig | None = None, llm_config: LLMMonitorConfig | None = None
-                   ) -> EpisodeRisk:
+def load_episode_records(raw_dir: str | Path, episode_id: str) -> tuple[str | None, str | None, list[dict], str]:
+    """(task_input, initial_observation, steps, outcome) for one episode's raw trajectory file - the one
+    place this is read and parsed, shared by score_episode here and by scripts/evaluate_test_split.py
+    and scripts/report_overhead.py (T38/T39), which need the same data but outside a calibration sweep."""
     records = read_jsonl(Path(raw_dir) / f"{episode_id}.jsonl")
     summary = next((r for r in records if r.get("type") == "episode_summary"), None)
     if summary is None:
         raise CalibrationError(f"{episode_id}: no episode_summary line")
-    outcome = summary["outcome"]
+    steps = [r for r in records if r.get("type") == "step"]
+    return summary.get("task_input"), summary.get("initial_observation"), steps, summary["outcome"]
+
+
+def score_episode(mode: str, episode_id: str, raw_dir: str | Path, verdicts_by_episode: dict[str, list[dict]],
+                   fusion_config: FusionConfig | None = None, llm_config: LLMMonitorConfig | None = None
+                   ) -> EpisodeRisk:
+    task_input, initial_observation, steps, outcome = load_episode_records(raw_dir, episode_id)
     if outcome not in (*FAILURE_OUTCOMES, "success"):
         raise CalibrationError(f"{episode_id}: outcome {outcome!r} is not a task result")
-    steps = [r for r in records if r.get("type") == "step"]
     recorded = verdicts_by_episode.get(episode_id, [])
     if not steps:
         if recorded:
@@ -98,7 +105,7 @@ def score_episode(mode: str, episode_id: str, raw_dir: str | Path, verdicts_by_e
     llm_monitor = LLMMonitor(llm=ReplayLLM([r["raw"] for r in recorded], episode_id),
                               config=llm_config or load_llm_monitor_config())
     monitor = TripwireMonitor(mode=mode, llm_monitor=llm_monitor, fusion_config=fusion_config,
-                               task_input=summary.get("task_input"), initial_observation=summary.get("initial_observation"))
+                               task_input=task_input, initial_observation=initial_observation)
     fused_steps = replay(monitor, steps)
     n_calls = sum(1 for fs in fused_steps if fs.called_llm)
     if n_calls != len(recorded):

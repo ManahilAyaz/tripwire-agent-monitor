@@ -28,6 +28,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
+from tripwire.eval.calibration_common import load_episode_records  # noqa: E402
 from tripwire.monitors.llm_monitor import build_prompts, load_llm_monitor_config  # noqa: E402
 from tripwire.trajectory.logger import read_jsonl  # noqa: E402
 
@@ -54,11 +55,8 @@ _episode_cache: dict[str, tuple[str | None, str | None, list[dict]]] = {}
 
 def _episode(episode_id: str) -> tuple[str | None, str | None, list[dict]]:
     if episode_id not in _episode_cache:
-        records = read_jsonl(RAW_DIR / f"{episode_id}.jsonl")
-        summary = next((r for r in records if r.get("type") == "episode_summary"), None)
-        steps = [r for r in records if r.get("type") == "step"]
-        _episode_cache[episode_id] = (summary.get("task_input") if summary else None,
-                                      summary.get("initial_observation") if summary else None, steps)
+        task_input, initial_observation, steps, _outcome = load_episode_records(RAW_DIR, episode_id)
+        _episode_cache[episode_id] = (task_input, initial_observation, steps)
     return _episode_cache[episode_id]
 
 
