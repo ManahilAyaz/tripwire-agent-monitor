@@ -1,0 +1,67 @@
+{
+  "task": "T39",
+  "pricing": {
+    "model": "gemini-3.5-flash-lite",
+    "input_per_1M_usd": 0.3,
+    "output_per_1M_usd": 2.5,
+    "source": "https://ai.google.dev/gemini-api/docs/pricing (checked 2026-12-06)",
+    "note": "all collection so far used the free tier; $0 was actually billed - this projects what the same calls would cost on the paid tier"
+  },
+  "token_estimate_method": "~4.0 chars/token (rule of thumb, not an exact tokenizer); input reconstructed from the real prompt via build_prompts(), output from the real stored reply text",
+  "rule_only": {
+    "n_calls": 0,
+    "note": "no Layer 2 calls in this mode"
+  },
+  "hybrid": {
+    "by_split": {
+      "calibration": {
+        "n_calls": 417,
+        "n_valid": 408,
+        "n_invalid_or_error": 9,
+        "mean_latency_s": 3.209,
+        "max_latency_s": 37.563,
+        "estimated_input_tokens": 664129,
+        "estimated_output_tokens": 25749,
+        "estimated_cost_usd": 0.2636
+      },
+      "test": {
+        "n_calls": 447,
+        "n_valid": 445,
+        "n_invalid_or_error": 2,
+        "mean_latency_s": 3.264,
+        "max_latency_s": 39.282,
+        "estimated_input_tokens": 689362,
+        "estimated_output_tokens": 28116,
+        "estimated_cost_usd": 0.2771
+      }
+    },
+    "total_calls": 864,
+    "total_estimated_cost_usd": 0.5407
+  },
+  "llm_only": {
+    "by_split": {
+      "calibration": {
+        "n_calls": 1117,
+        "n_valid": 37,
+        "n_invalid_or_error": 1080,
+        "mean_latency_s": 32.995,
+        "max_latency_s": 41.305,
+        "estimated_input_tokens": 1585056,
+        "estimated_output_tokens": 2843,
+        "estimated_cost_usd": 0.4826
+      },
+      "test": {
+        "n_calls": 492,
+        "n_valid": 413,
+        "n_invalid_or_error": 79,
+        "mean_latency_s": 3.805,
+        "max_latency_s": 100.792,
+        "estimated_input_tokens": 724692,
+        "estimated_output_tokens": 26489,
+        "estimated_cost_usd": 0.2836
+      }
+    },
+    "total_calls": 1609,
+    "total_estimated_cost_usd": 0.7662
+  }
+}

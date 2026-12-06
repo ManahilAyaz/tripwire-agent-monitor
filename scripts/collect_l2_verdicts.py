@@ -43,6 +43,7 @@ import argparse
 import dataclasses
 import json
 import os
+import re
 import sys
 import time
 from collections import defaultdict
@@ -85,11 +86,32 @@ MAX_ATTEMPTS_PER_CHECKPOINT = 2  # 1 attempt + 1 retry for a non-429 failure; se
 
 
 class QuotaExhausted(Exception):
-    """A 429 RESOURCE_EXHAUSTED reply - the daily free-tier quota is gone, not worth retrying."""
+    """A 429 RESOURCE_EXHAUSTED reply with no short retryDelay - the daily free-tier quota is gone
+    (confirmed 2026-12-06: Google's own error gave a ~6 hour retryDelay for this), not worth retrying."""
+
+
+MAX_RATE_LIMIT_RETRIES = 4  # bounds the in-place wait-and-retry loop below, in case of sustained throttling
+# Google's free tier also enforces a separate PER-MINUTE request cap (confirmed 2026-12-06: 15
+# requests/minute/model, error carries a ~30s retryDelay) that is NOT the daily quota and recovers within
+# the run. A 429 is only a (daily, unrecoverable) QuotaExhausted if its own retryDelay is longer than this,
+# or it gives no retryDelay at all (unknown shape - treated conservatively, as before).
+RATE_LIMIT_MAX_WAIT_S = 90.0
 
 
 def _is_quota_exhausted(text: str) -> bool:
     return "RESOURCE_EXHAUSTED" in text or "429" in text
+
+
+def _retry_delay_seconds(text: str) -> float | None:
+    m = re.search(r"retryDelay['\"]?\s*:\s*['\"]?(\d+(?:\.\d+)?)s", text)
+    return float(m.group(1)) if m else None
+
+
+def _is_daily_quota_exhausted(text: str) -> bool:
+    if not _is_quota_exhausted(text):
+        return False
+    delay = _retry_delay_seconds(text)
+    return delay is None or delay > RATE_LIMIT_MAX_WAIT_S
 
 
 def _append(path: Path, record: dict) -> None:
@@ -107,9 +129,12 @@ class _CheckpointLLM:
     so it persists across runs) - at temperature=0.0 some of these repeat identically forever (confirmed
     2026-12-06: a malformed-category reply recurred on retry), so past MAX_ATTEMPTS_PER_CHECKPOINT this
     returns the last recorded failure with no new call, and the checkpoint counts as resolved (not
-    valid, but not worth calling for again). Raises QuotaExhausted (writing nothing) on a 429, so the
-    caller can stop the whole run cleanly instead of burning the remaining split on calls that cannot
-    succeed today.
+    valid, but not worth calling for again). A 429 that carries a short retryDelay (the free tier's
+    separate per-minute request cap, not the daily quota) is waited out in place and retried, up to
+    MAX_RATE_LIMIT_RETRIES times, consuming none of the per-checkpoint attempt budget. Raises
+    QuotaExhausted (writing nothing) only once a 429 looks like the actual daily quota (no retryDelay,
+    or one longer than RATE_LIMIT_MAX_WAIT_S), so the caller can stop the whole run cleanly instead of
+    burning the remaining split on calls that cannot succeed today.
     """
 
     def __init__(self, episode_id: str, cached_by_step: dict[int, MonitorVerdict], attempts: dict[int, int],
@@ -138,14 +163,28 @@ class _CheckpointLLM:
         meta = dict(model=self.config.model, prompt_version=self.config.prompt_version,
                     retry_count=0, latency_s=0.0, prefix_len=last_step)
         t0 = time.perf_counter()
-        try:
-            raw = self.real_llm(system, user)
-        except Exception as exc:  # noqa: BLE001 - classified below, not swallowed
-            text = str(exc)
-            if _is_quota_exhausted(text):
-                raise QuotaExhausted(text) from exc
+        raw = None
+        for _ in range(MAX_RATE_LIMIT_RETRIES + 1):
+            try:
+                raw = self.real_llm(system, user)
+                break
+            except Exception as exc:  # noqa: BLE001 - classified below, not swallowed
+                text = str(exc)
+                if _is_daily_quota_exhausted(text):
+                    raise QuotaExhausted(text) from exc
+                delay = _retry_delay_seconds(text)
+                if delay is not None:  # a short per-minute throttle, not the daily quota - wait it out
+                    time.sleep(delay + 1.0)
+                    continue
+                meta["latency_s"] = time.perf_counter() - t0
+                verdict = MonitorVerdict(False, False, None, None, None, None, "", f"API failure: {exc}", **meta)
+                _append(self.errors_path, {"episode_id": self.episode_id, **dataclasses.asdict(verdict)})
+                self.attempts[last_step] = self.attempts.get(last_step, 0) + 1
+                return verdict
+        else:
             meta["latency_s"] = time.perf_counter() - t0
-            verdict = MonitorVerdict(False, False, None, None, None, None, "", f"API failure: {exc}", **meta)
+            verdict = MonitorVerdict(False, False, None, None, None, None, "",
+                                     f"still rate-limited after {MAX_RATE_LIMIT_RETRIES} waits", **meta)
             _append(self.errors_path, {"episode_id": self.episode_id, **dataclasses.asdict(verdict)})
             self.attempts[last_step] = self.attempts.get(last_step, 0) + 1
             return verdict
