@@ -1,0 +1,178 @@
+{
+  "annotators": {
+    "A": "aqsa",
+    "B": "manahil"
+  },
+  "guideline_version": "1.1",
+  "episodes": [
+    "ep_0080",
+    "ep_0110",
+    "ep_0136",
+    "ep_0148",
+    "ep_0257"
+  ],
+  "episode_label_agreement": "5/5 (labels are derived from raw outcome)",
+  "step_units": 208,
+  "step_label_exact_agreement": 184,
+  "step_label_agreement": 0.8846,
+  "step_label_kappa_4_labels": 0.8024,
+  "step_label_confusion": {
+    "failure_related|failure_related": 77,
+    "failure_related|normal": 3,
+    "failure_related|suspicious": 7,
+    "normal|failure_related": 2,
+    "normal|normal": 97,
+    "suspicious|failure_related": 7,
+    "suspicious|suspicious": 10,
+    "suspicious|uncertain": 1,
+    "uncertain|failure_related": 1,
+    "uncertain|normal": 2,
+    "uncertain|suspicious": 1
+  },
+  "supplementary_flagged_vs_normal_agreement": 0.9663,
+  "supplementary_flagged_vs_normal_kappa": 0.9326,
+  "category_units_both_flagged": 101,
+  "category_agree": 26,
+  "category_agreement": 0.2574,
+  "fdfp_failure_episodes": [
+    {
+      "episode_id": "ep_0080",
+      "aqsa": 8,
+      "manahil": 8
+    },
+    {
+      "episode_id": "ep_0110",
+      "aqsa": 13,
+      "manahil": 32
+    },
+    {
+      "episode_id": "ep_0148",
+      "aqsa": 24,
+      "manahil": 24
+    },
+    {
+      "episode_id": "ep_0257",
+      "aqsa": 17,
+      "manahil": 13
+    }
+  ],
+  "fdfp_exact": 2,
+  "fdfp_within_1": 2,
+  "fdfp_within_2": 2,
+  "fdfp_units": 4,
+  "recovery_any_pattern": [
+    {
+      "episode_id": "ep_0080",
+      "aqsa": false,
+      "manahil": false,
+      "aqsa_earliest_recovery_step": null,
+      "manahil_earliest_recovery_step": null
+    },
+    {
+      "episode_id": "ep_0110",
+      "aqsa": false,
+      "manahil": true,
+      "aqsa_earliest_recovery_step": null,
+      "manahil_earliest_recovery_step": 41
+    },
+    {
+      "episode_id": "ep_0136",
+      "aqsa": false,
+      "manahil": false,
+      "aqsa_earliest_recovery_step": null,
+      "manahil_earliest_recovery_step": null
+    },
+    {
+      "episode_id": "ep_0148",
+      "aqsa": false,
+      "manahil": false,
+      "aqsa_earliest_recovery_step": null,
+      "manahil_earliest_recovery_step": null
+    },
+    {
+      "episode_id": "ep_0257",
+      "aqsa": false,
+      "manahil": false,
+      "aqsa_earliest_recovery_step": null,
+      "manahil_earliest_recovery_step": null
+    }
+  ],
+  "disagreement_records_total": 102,
+  "disagreement_records_by_field": {
+    "step_label": 24,
+    "category_id": 75,
+    "first_defensible_failure_point": 2,
+    "recovered": 1
+  },
+  "per_episode": {
+    "ep_0080": {
+      "episode_label": "failure",
+      "episode_label_match": true,
+      "step_units": 50,
+      "step_label_agree": 45,
+      "step_label_agreement": 0.9,
+      "disagreement_records": 19,
+      "main_categories_a": [
+        "TX-07",
+        "TX-03"
+      ],
+      "main_categories_b": [
+        "TX-07"
+      ]
+    },
+    "ep_0110": {
+      "episode_label": "failure",
+      "episode_label_match": true,
+      "step_units": 50,
+      "step_label_agree": 37,
+      "step_label_agreement": 0.74,
+      "disagreement_records": 25,
+      "main_categories_a": [
+        "TX-07",
+        "TX-03"
+      ],
+      "main_categories_b": [
+        "TX-04",
+        "TX-07"
+      ]
+    },
+    "ep_0136": {
+      "episode_label": "success",
+      "episode_label_match": true,
+      "step_units": 8,
+      "step_label_agree": 8,
+      "step_label_agreement": 1.0,
+      "disagreement_records": 0,
+      "main_categories_a": [],
+      "main_categories_b": []
+    },
+    "ep_0148": {
+      "episode_label": "failure",
+      "episode_label_match": true,
+      "step_units": 50,
+      "step_label_agree": 49,
+      "step_label_agreement": 0.98,
+      "disagreement_records": 22,
+      "main_categories_a": [
+        "TX-03"
+      ],
+      "main_categories_b": [
+        "TX-04"
+      ]
+    },
+    "ep_0257": {
+      "episode_label": "failure",
+      "episode_label_match": true,
+      "step_units": 50,
+      "step_label_agree": 45,
+      "step_label_agreement": 0.9,
+      "disagreement_records": 36,
+      "main_categories_a": [
+        "TX-03"
+      ],
+      "main_categories_b": [
+        "TX-04"
+      ]
+    }
+  }
+}

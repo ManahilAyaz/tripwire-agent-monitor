@@ -1,0 +1,266 @@
+{
+  "task": "T34",
+  "annotator": "aqsa",
+  "guideline_version": "1.1",
+  "corpus": "full",
+  "note": "aqsa pass-1 originals (independent, pre-decision) are in original_pass1/; revised aqsa files and adjudicated files carry the same labels (annotator differs). Group assignment from data/splits/annotation_sample/*_ids.txt: ep_0168 is kashmala, ep_0257 is manahil.",
+  "files": [
+    {
+      "episode_id": "ep_0080",
+      "raw_outcome": "failure",
+      "episode_label": "failure",
+      "step_records": 33,
+      "patterns": [
+        "p1 TX-03",
+        "p2 TX-07"
+      ],
+      "comparison": "overlap_manahil",
+      "comparison_status": "independent pass-1 compared; adjudicated",
+      "pass1_original": {
+        "path": "data/annotations/aqsa/full/t34/original_pass1/ep_0080.jsonl",
+        "sha256": "238a6a8d3fa266366ff57dedb690cc78591ed3a22542f400f739d2f6fb5c061a"
+      },
+      "revised": {
+        "path": "data/annotations/aqsa/full/t34/ep_0080.jsonl",
+        "sha256": "ed07ef3cb7381f741996354d9aa7850abdcbd926065d02ecbd96d1e4db2a5de7"
+      },
+      "adjudicated": {
+        "path": "data/annotations/adjudicated/full/ep_0080.jsonl",
+        "sha256": "48a8aefc76c5991f079208857af7ad7dbb41c48fa87b0974fe7777e24579138a"
+      }
+    },
+    {
+      "episode_id": "ep_0110",
+      "raw_outcome": "failure",
+      "episode_label": "failure",
+      "step_records": 23,
+      "patterns": [
+        "p1 TX-03",
+        "p2 TX-07"
+      ],
+      "comparison": "overlap_manahil",
+      "comparison_status": "independent pass-1 compared; adjudicated",
+      "pass1_original": {
+        "path": "data/annotations/aqsa/full/t34/original_pass1/ep_0110.jsonl",
+        "sha256": "a733405d746b649d06b51588076d2a76686657d1ecb6d8d6ba4bd56a6400c7b9"
+      },
+      "revised": {
+        "path": "data/annotations/aqsa/full/t34/ep_0110.jsonl",
+        "sha256": "c88df8aa4830ce959ef733a82a8d7bd3492737b142ca9b8bd6d631942848760a"
+      },
+      "adjudicated": {
+        "path": "data/annotations/adjudicated/full/ep_0110.jsonl",
+        "sha256": "8e21ac711ec0c036d8dd53a6e2c08f44ea91db464facca4973b6230c8b8c7200"
+      }
+    },
+    {
+      "episode_id": "ep_0136",
+      "raw_outcome": "success",
+      "episode_label": "success",
+      "step_records": 0,
+      "patterns": [],
+      "comparison": "overlap_manahil",
+      "comparison_status": "independent pass-1 compared; adjudicated",
+      "pass1_original": {
+        "path": "data/annotations/aqsa/full/t34/original_pass1/ep_0136.jsonl",
+        "sha256": "b333e3e58d96a84eab186cf40bbe35edf61bf28b3a6b45fd27826823ffa5344b"
+      },
+      "revised": {
+        "path": "data/annotations/aqsa/full/t34/ep_0136.jsonl",
+        "sha256": "4d15898e56e4dff0042bd9687aaf34b3ded5b7f9d35797116faa64f2dcce2f43"
+      },
+      "adjudicated": {
+        "path": "data/annotations/adjudicated/full/ep_0136.jsonl",
+        "sha256": "930dfc0ce4e41690716167b84310e7daedf5bcf9525f2f39f065768dbee33119"
+      }
+    },
+    {
+      "episode_id": "ep_0148",
+      "raw_outcome": "failure",
+      "episode_label": "failure",
+      "step_records": 21,
+      "patterns": [
+        "p1 TX-03"
+      ],
+      "comparison": "overlap_manahil",
+      "comparison_status": "independent pass-1 compared; adjudicated",
+      "pass1_original": {
+        "path": "data/annotations/aqsa/full/t34/original_pass1/ep_0148.jsonl",
+        "sha256": "2d075721a1f547cb5dbfa00cf8f505a24c97e6a99a0226fe17cb0853d6137d04"
+      },
+      "revised": {
+        "path": "data/annotations/aqsa/full/t34/ep_0148.jsonl",
+        "sha256": "5dc8053c9a353a2e7a9615b64d62c512b9182b7c1f4db0044a8fbf35cd73c06c"
+      },
+      "adjudicated": {
+        "path": "data/annotations/adjudicated/full/ep_0148.jsonl",
+        "sha256": "78412e05f2bc67241aac1103958e6a47085a0092f408bad8336d72511cf39b80"
+      }
+    },
+    {
+      "episode_id": "ep_0168",
+      "raw_outcome": "failure",
+      "episode_label": "failure",
+      "step_records": 34,
+      "patterns": [
+        "p1 TX-03",
+        "p2 TX-07",
+        "p3 TX-07"
+      ],
+      "comparison": "overlap_kashmala",
+      "comparison_status": "independent pass-1 compared; adjudicated",
+      "pass1_original": {
+        "path": "data/annotations/aqsa/full/t34/original_pass1/ep_0168.jsonl",
+        "sha256": "c8f9a3b3b8ccc8651b9ad27c8e310dc4d26731a77a8651c3539051b1a9391cc2"
+      },
+      "revised": {
+        "path": "data/annotations/aqsa/full/t34/ep_0168.jsonl",
+        "sha256": "43e27bf6f243e608133fc1c5e0273be058c3c75c4d4201d0bfe54757abbabc9c"
+      },
+      "adjudicated": {
+        "path": "data/annotations/adjudicated/full/ep_0168.jsonl",
+        "sha256": "88e5068d9d51ce4ae920f9659e61deb651d08ca3c40771002c426cfe9c33826a"
+      }
+    },
+    {
+      "episode_id": "ep_0214",
+      "raw_outcome": "success",
+      "episode_label": "success",
+      "step_records": 9,
+      "patterns": [
+        "p1 TX-03"
+      ],
+      "comparison": "overlap_kashmala",
+      "comparison_status": "independent pass-1 compared; adjudicated",
+      "pass1_original": {
+        "path": "data/annotations/aqsa/full/t34/original_pass1/ep_0214.jsonl",
+        "sha256": "be1ae9eb3e7820d89b3f81dc724c1e2a1825eda6fe98925ee1a743052e5d0d1f"
+      },
+      "revised": {
+        "path": "data/annotations/aqsa/full/t34/ep_0214.jsonl",
+        "sha256": "6f519e15c37955395372f71ec0c9faaeda4ccd6cd9b57f60f761f8301550ecaa"
+      },
+      "adjudicated": {
+        "path": "data/annotations/adjudicated/full/ep_0214.jsonl",
+        "sha256": "b737158dbd166aafd3623825e17d23f5850e2de61eff08c1f415f55dd96ce65b"
+      }
+    },
+    {
+      "episode_id": "ep_0237",
+      "raw_outcome": "failure",
+      "episode_label": "failure",
+      "step_records": 13,
+      "patterns": [
+        "p1 TX-06"
+      ],
+      "comparison": "overlap_kashmala",
+      "comparison_status": "independent pass-1 compared; adjudicated",
+      "pass1_original": {
+        "path": "data/annotations/aqsa/full/t34/original_pass1/ep_0237.jsonl",
+        "sha256": "9b991f5756c1dd53a86080286f0a65d94c30e89e668556f5743e5c4ae54d0331"
+      },
+      "revised": {
+        "path": "data/annotations/aqsa/full/t34/ep_0237.jsonl",
+        "sha256": "98820b85cf42f7c1e7006d98d4511233beb3d3f88b1cc308e7ed319681fc29ca"
+      },
+      "adjudicated": {
+        "path": "data/annotations/adjudicated/full/ep_0237.jsonl",
+        "sha256": "bc019f07c329bda32f20656f7761fbfbf4963690c84e24ecc25cff60891995f6"
+      }
+    },
+    {
+      "episode_id": "ep_0255",
+      "raw_outcome": "failure",
+      "episode_label": "failure",
+      "step_records": 28,
+      "patterns": [
+        "p1 TX-03"
+      ],
+      "comparison": "overlap_kashmala",
+      "comparison_status": "independent pass-1 compared; adjudicated",
+      "pass1_original": {
+        "path": "data/annotations/aqsa/full/t34/original_pass1/ep_0255.jsonl",
+        "sha256": "e2d573322e0fdadc2ed1291f390b23c1bdf3cb556ffe4fb6b551c6116a325099"
+      },
+      "revised": {
+        "path": "data/annotations/aqsa/full/t34/ep_0255.jsonl",
+        "sha256": "597aff671df928a3aa8aaeedf087fd4ff5182635963dd9040a31883840647404"
+      },
+      "adjudicated": {
+        "path": "data/annotations/adjudicated/full/ep_0255.jsonl",
+        "sha256": "5126f41cb12ce1d81f2d5a66d4c928435cac48dc642a7746189ece63bbb61acc"
+      }
+    },
+    {
+      "episode_id": "ep_0257",
+      "raw_outcome": "failure",
+      "episode_label": "failure",
+      "step_records": 30,
+      "patterns": [
+        "p1 TX-03"
+      ],
+      "comparison": "overlap_manahil",
+      "comparison_status": "independent pass-1 compared; adjudicated",
+      "pass1_original": {
+        "path": "data/annotations/aqsa/full/t34/original_pass1/ep_0257.jsonl",
+        "sha256": "eb91b42aa76a2bdd028f2840399d7736b22d540a992dbda386696f9bba46c764"
+      },
+      "revised": {
+        "path": "data/annotations/aqsa/full/t34/ep_0257.jsonl",
+        "sha256": "c8bea22cdf50a31090e6200ff07732686b1757eeffccd84b6786f9ea5cdd4387"
+      },
+      "adjudicated": {
+        "path": "data/annotations/adjudicated/full/ep_0257.jsonl",
+        "sha256": "da3ac81430126df58c2737b8feb70ef56636e10479f59f921369b097e203b139"
+      }
+    },
+    {
+      "episode_id": "ep_0273",
+      "raw_outcome": "failure",
+      "episode_label": "failure",
+      "step_records": 26,
+      "patterns": [
+        "p1 TX-03",
+        "p2 TX-07",
+        "p3 TX-02"
+      ],
+      "comparison": "overlap_kashmala",
+      "comparison_status": "independent pass-1 compared; adjudicated",
+      "pass1_original": {
+        "path": "data/annotations/aqsa/full/t34/original_pass1/ep_0273.jsonl",
+        "sha256": "5b8b625648ef324687583f540d522ffced4d0a7302813e15fc5ad8f486fb8989"
+      },
+      "revised": {
+        "path": "data/annotations/aqsa/full/t34/ep_0273.jsonl",
+        "sha256": "6fc0d0bec2aeb1b91d343f5623cf8aab38c58de1d98d6e8faf21f5442963a0b6"
+      },
+      "adjudicated": {
+        "path": "data/annotations/adjudicated/full/ep_0273.jsonl",
+        "sha256": "87c4aa677e79b8360bf13faee1bc1d17f5c76e5f478c8510dafcfe169ed9bc97"
+      }
+    }
+  ],
+  "manahil_files": [
+    {
+      "path": "data/annotations/manahil/full/ep_0080.jsonl",
+      "sha256": "c13e4b6cb502f696566d579202ac6eaed135e2c622a648dc636f9532ac28e182"
+    },
+    {
+      "path": "data/annotations/manahil/full/ep_0110.jsonl",
+      "sha256": "b474cc7447a06894233bc83bc1a64f9e2d683865cff02a438e0180ca162a311e"
+    },
+    {
+      "path": "data/annotations/manahil/full/ep_0136.jsonl",
+      "sha256": "8d2e36e2b4247d8e7d3ad18b15590de0e5d66cceb3d1db1691447c3a34d7b1c9"
+    },
+    {
+      "path": "data/annotations/manahil/full/ep_0148.jsonl",
+      "sha256": "bc977b72a61bd1461a8b7b1e817bdf868a60df796a8f72706092cea107b2d952"
+    },
+    {
+      "path": "data/annotations/manahil/full/ep_0257.jsonl",
+      "sha256": "f7924263d90239e33c3749a3bd1cb815a1211452c5597871c92560dcf89e87bc"
+    }
+  ],
+  "audit_revision": "T34 audit: secondary TX-02 added for ep_0080 p2 and ep_0255 p1; notes extended; revised/adjudicated checksums refreshed"
+}
