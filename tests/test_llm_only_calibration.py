@@ -106,23 +106,6 @@ def test_score_episode_rejects_an_unknown_outcome(tmp_path):
 
 # ---------- threshold sweep (pure functions, no monitor involved - shared with hybrid, re-checked here) ----------
 
-def test_threshold_candidates_are_the_distinct_positive_risks_plus_one():
-    episodes = [EpisodeRisk("a", "failure", True, 0.2, 1), EpisodeRisk("b", "success", False, 0.0, 1),
-                EpisodeRisk("c", "failure", True, 0.8, 2)]
-    assert threshold_candidates(episodes) == [0.2, 0.8, 1.0]
-
-
-def test_evaluate_threshold_counts_and_ci():
-    episodes = [
-        EpisodeRisk("f1", "failure", True, 0.8, 1), EpisodeRisk("f2", "failure", True, 0.2, 1),
-        EpisodeRisk("s1", "success", False, 0.8, 1), EpisodeRisk("s2", "success", False, 0.0, 1),
-    ]
-    row = evaluate_threshold(episodes, 0.6)
-    assert (row["tp"], row["fn"], row["fp"], row["tn"]) == (1, 1, 1, 1)
-    lo, hi = row["recall_ci95"]
-    assert 0.0 <= lo <= row["recall"] <= hi <= 1.0
-
-
 def test_min_detectable_bounds_is_pure_arithmetic():
     bounds = min_detectable_bounds(100, 30)
     assert 0.9 < bounds["recall_lower_if_all_failures_flagged"] < 1.0
