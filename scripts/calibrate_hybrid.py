@@ -7,25 +7,26 @@ scripts/collect_l2_verdicts.py.
 
 Uses T21+T28 (Layer 1, the split) same as the Layer 1 calibration work, plus the real verdict log for Layer 2.
 l2_weight, on_track_discount and verdict_ttl_steps are held at the configured fusion.yaml values (not swept);
-only alarm_threshold is. Selects nothing: it reports every threshold choice, same stance as the Layer 1 work.
-See docs/t35_hybrid_calibration.md.
+only alarm_threshold is.
+
+Selection (2026-12-05, see docs/t35_hybrid_calibration.md section 6): the proposal's false-alarm target
+(<=10% at 95% CP) is infeasible with only 33 calibration successes - the best possible 95% CP upper bound
+at zero false alarms is ~10.6%, already at the target. Fallback: select the threshold maximizing Youden's
+J (recall - false_alarm_rate) on the calibration split, ties within 0.01 broken toward the higher
+threshold (calibration_common.select_by_youdens_j).
 """
 from __future__ import annotations
 
 import argparse
-import csv
 import json
 import sys
 from pathlib import Path
 
 from tripwire.eval.hybrid_calibration import (RAW_DIR, ROOT, VERDICT_LOG, load_verdict_log, min_detectable_bounds,
-                                              read_ids, score_split, threshold_candidates, threshold_table)
+                                              print_threshold_table, read_ids, score_split, select_by_youdens_j,
+                                              threshold_candidates, threshold_table, write_thresholds_csv)
 from tripwire.monitors.fusion import load_fusion_config
 from tripwire.paths import resolve_output_dir
-
-
-def _fmt(x):
-    return "n/a" if x is None else f"{x:.3f}"
 
 
 def main(argv=None) -> int:
@@ -53,6 +54,8 @@ def main(argv=None) -> int:
     # as the Layer 1 work: any threshold in (prev, this] behaves like `this`)
     current_level = next((lvl for lvl in levels if lvl >= cfg.alarm_threshold), levels[-1])
     current_row = next(r for r in table if r["threshold"] == current_level)
+    bounds = min_detectable_bounds(n_f, n_s)
+    selected_row = select_by_youdens_j(table, tie_margin=0.01)
 
     out = {
         "task": "T35 (continued)", "split": "calibration", "n_episodes": len(eps), "n_failure": n_f,
@@ -64,34 +67,33 @@ def main(argv=None) -> int:
         "configured_alarm_threshold": cfg.alarm_threshold,
         "configured_threshold_behaves_as_level": current_level,
         "achieved_risk_levels": levels,
-        "best_possible_bounds_given_split_size": min_detectable_bounds(n_f, n_s),
-        "selected_threshold": None,
-        "selection_note": "No target false-alarm rate, recall target or bound is specified in the repo, so no "
-                          "threshold is selected. All choices are listed in `thresholds`.",
+        "best_possible_bounds_given_split_size": bounds,
+        "proposal_target": {"metric": "false_alarm_rate", "max": 0.10, "confidence": "95% CP",
+                            "feasible": bounds["false_alarm_upper_if_zero_false_alarms"] <= 0.10},
+        "selection_criterion": {"metric": "Youden's J (recall - false_alarm_rate)",
+                                "rule": "maximize; ties within 0.01 of the max broken toward the higher threshold",
+                                "reason": "proposal's <=10% false-alarm (95% CP) target is infeasible at this "
+                                          "split size (best case is ~10.6%), so this fallback was used instead"},
+        "selected_threshold": selected_row["threshold"],
+        "selection_note": f"Selected threshold {selected_row['threshold']:.3f} by Youden's J "
+                          f"(recall {selected_row['recall']:.3f} [CP {selected_row['recall_ci95'][0]:.3f}, "
+                          f"{selected_row['recall_ci95'][1]:.3f}], false-alarm rate "
+                          f"{selected_row['false_alarm_rate']:.3f} [CP {selected_row['false_alarm_rate_ci95'][0]:.3f}, "
+                          f"{selected_row['false_alarm_rate_ci95'][1]:.3f}]). See docs/t35_hybrid_calibration.md "
+                          "section 6 for the full reasoning and why 0.944 is dominated by this choice.",
         "thresholds": table,
         "episodes": [{"episode_id": e.episode_id, "outcome": e.outcome, "max_risk": e.max_risk,
                       "n_layer2_calls": e.n_calls} for e in eps],
     }
     out_dir = resolve_output_dir(a.out_dir)
     (out_dir / "t35_hybrid_calibration.json").write_text(json.dumps(out, indent=2) + "\n", encoding="utf-8")
-    with (out_dir / "t35_hybrid_thresholds.csv").open("w", newline="", encoding="utf-8") as f:
-        w = csv.writer(f)
-        w.writerow(["threshold", "tp", "fn", "fp", "tn", "recall", "recall_ci_lo", "recall_ci_hi",
-                    "false_alarm_rate", "far_ci_lo", "far_ci_hi", "precision"])
-        for r in table:
-            rc, fc = r["recall_ci95"], r["false_alarm_rate_ci95"]
-            w.writerow([r["threshold"], r["tp"], r["fn"], r["fp"], r["tn"], r["recall"], rc[0], rc[1],
-                        r["false_alarm_rate"], fc[0], fc[1], r["precision"]])
+    write_thresholds_csv(out_dir / "t35_hybrid_thresholds.csv", table)
 
     print(f"calibration split: {len(eps)} episodes ({n_f} failure, {n_s} success); configured alarm_threshold "
           f"{cfg.alarm_threshold} behaves as the {current_level:.3f} level")
-    print(f"{'thr':>8} {'TP':>4} {'FN':>4} {'FP':>3} {'TN':>3}  {'recall [95% CP]':<26} {'false-alarm [95% CP]':<26}")
-    for r in table:
-        rc, fc = r["recall_ci95"], r["false_alarm_rate_ci95"]
-        mark = "  <- current config" if r["threshold"] == current_level else ""
-        print(f"{r['threshold']:>8.3f} {r['tp']:>4} {r['fn']:>4} {r['fp']:>3} {r['tn']:>3}  "
-              f"{_fmt(r['recall'])} [{rc[0]:.3f},{rc[1]:.3f}]   {_fmt(r['false_alarm_rate'])} [{fc[0]:.3f},{fc[1]:.3f}]{mark}")
-    print("No threshold selected (no criterion specified). Wrote", out_dir)
+    print_threshold_table(table, current_level)
+    print(f"selected threshold {selected_row['threshold']:.3f} by Youden's J (fallback - proposal's <=10% "
+          f"false-alarm target at 95% CP is infeasible with {n_s} calibration successes). Wrote", out_dir)
     return 0
 
 

@@ -1,8 +1,9 @@
 # T35 (continued) – Clopper–Pearson calibration of the hybrid alarm threshold (calibration split)
 
-**Status: calibration evidence complete; threshold NOT selected.** Same open decision as the Layer 1
-work: the repo specifies no target false-alarm rate, recall target or confidence-bound rule, so
-choosing a threshold needs a criterion the team/supervisor must agree (section 6).
+**Status: `fusion.alarm_threshold` is selected and set to 0.920** (2026-12-05, section 6). The
+proposal's own target (≤10% false-alarm rate at 95% CP, slide 7) turned out to be statistically
+unreachable at this split's size, so a fallback criterion (maximize Youden's J, defined in section 6)
+was used instead.
 
 Collection `scripts/collect_l2_verdicts.py` · calibration code `src/tripwire/eval/hybrid_calibration.py`
 script `scripts/calibrate_hybrid.py` · tests `tests/test_hybrid_calibration.py`
@@ -73,13 +74,13 @@ model change) only needs the collection step rerun, not this module changed.
 | threshold (alarm if fused risk ≥) | TP | FN | FP | TN | recall [95% CP] | false-alarm rate [95% CP] |
 |---|---|---|---|---|---|---|
 | 0.300 | 99 | 4 | 10 | 23 | 0.961 [0.904, 0.989] | 0.303 [0.156, 0.487] |
-| **0.920 (= current 0.5)** | 93 | 10 | 8 | 25 | 0.903 [0.829, 0.952] | 0.242 [0.111, 0.423] |
-| 0.944 | 91 | 12 | 8 | 25 | 0.883 [0.805, 0.938] | 0.242 [0.111, 0.423] |
+| **0.920 (selected; previously configured as 0.5)** | 93 | 10 | 8 | 25 | 0.903 [0.829, 0.952] | 0.242 [0.111, 0.423] |
+| 0.944 (dominated by 0.920 - see section 6) | 91 | 12 | 8 | 25 | 0.883 [0.805, 0.938] | 0.242 [0.111, 0.423] |
 | 1.000 (hardest to reach) | 87 | 16 | 7 | 26 | 0.845 [0.760, 0.909] | 0.212 [0.090, 0.389] |
 
-Observations (descriptive, not a recommendation):
-- The configured `alarm_threshold = 0.5` behaves as the 0.920 level: every episode whose fused risk ever
-  reaches 0.5 on this split in fact reaches at least 0.920, because a `going_wrong` verdict at confidence
+Observations (descriptive, not a recommendation; the selection in section 6 postdates these):
+- The originally-configured `alarm_threshold = 0.5` behaved as the 0.920 level: every episode whose fused
+  risk ever reached 0.5 on this split in fact reached at least 0.920, because a `going_wrong` verdict at confidence
   5 (the modal confidence Gemini returned) drives `fuse_hybrid`'s noisy-OR to saturate close to 1.0
   regardless of Layer 1's own risk - so in practice the hybrid threshold has almost no effect between 0
   and ~0.9 on this data; it only matters for distinguishing 0.92 / 0.944 / 1.0.
@@ -123,17 +124,53 @@ Observations (descriptive, not a recommendation):
 - Episode-level detection only, same as Layer 1's calibration - how early the first alarm lands relative
   to the annotated failure point (FDFP) is T17/T38's job on annotated episodes, not this calibration.
 
-## 6. Decision needed before a threshold can be selected
+## 6. Decision: `fusion.alarm_threshold = 0.920`
 
-Same three open questions as the Layer 1 work (not re-litigated here, same answer should probably cover
-both):
-1. Objective: a maximum false-alarm rate, a minimum recall, or a trade-off score?
-2. Point estimate or Clopper–Pearson bound (and which side) must meet it?
-3. Tie-break among thresholds with identical results (0.92/0.944 are close but distinct here, unlike
-   Layer 1's exact ties).
+**1. The proposal's stated target is infeasible at this split size.** The project proposal (slide 7)
+specifies a false-alarm rate target of ≤10% at 95% confidence. With only 33 calibration successes, the
+best *possible* 95% Clopper-Pearson upper bound on false-alarm rate - even with zero false alarms
+achieved - is `clopper_pearson(0, 33, 0.05)[1] = 0.1058` (10.6%), already above the 10% target. No
+threshold on this split can satisfy the proposal's target at 95% confidence; this is a sample-size limit
+(section 3's own note), not a tuning failure. (Table 3's achieved thresholds never actually reach zero
+false alarms either - the closest, 1.000, still has FP=7 - so the gap is worse in practice than this
+best-case bound alone shows.)
 
-Once agreed, apply it to `fusion.alarm_threshold` in `configs/llm_monitor.yaml`, and only then evaluate
-once on the test split (T38). `llm_only_threshold` still needs its own collection + calibration first.
+**2. Fallback criterion: maximize Youden's J.** `J = recall - false_alarm_rate` is a standard trade-off
+score when no explicit target is reachable: it rewards catching failures and penalizes false alarms
+symmetrically, with no implicit preference for one over the other beyond that. Computed from table 3's
+real numbers (`calibration_common.select_by_youdens_j`, also used by `scripts/calibrate_hybrid.py`):
+
+| threshold | recall | false-alarm rate | J = recall − far |
+|---|---|---|---|
+| 0.300 | 0.9612 | 0.3030 | 0.6581 |
+| **0.920** | 0.9029 | 0.2424 | **0.6605** (max) |
+| 0.944 | 0.8835 | 0.2424 | 0.6411 |
+| 1.000 | 0.8447 | 0.2121 | 0.6325 |
+
+0.920 has the outright highest J. 0.300's J (0.6581) is within the 0.01 tie-break margin of it
+(difference 0.0024) - under the stated tie-break rule (ties within 0.01 broken toward the higher
+threshold), 0.920 wins that comparison too, so it is selected either way the tie-break is read.
+
+**3. 0.944 is dominated by 0.920.** 0.920 has both a higher recall (0.903 vs 0.883) and an *identical*
+false-alarm rate (0.242 = 8/33 at both, the same 8 false alarms) - there is no axis on which 0.944 is
+better, so it is never a reasonable choice regardless of what criterion is used.
+
+**Selected: `alarm_threshold = 0.920`** (recall 0.903 [95% CP 0.829, 0.952], false-alarm rate 0.242
+[95% CP 0.111, 0.423]). Applied to `configs/llm_monitor.yaml` and recorded in
+`results/calibration/t35_hybrid_calibration.json`'s `selected_threshold`/`selection_criterion` fields.
+
+**Cross-check against Layer 1:** applying the identical rule (maximize Youden's J, same 0.01 tie-break)
+to the Layer 1 flag-threshold table (`docs/t35_layer1_calibration.md`) selects **0.4**, not the 0.3
+Aqsa actually configured there (she used a different criterion - highest threshold with a 95% CP recall
+lower bound ≥ 0.85). The two criteria disagree for Layer 1 because 0.3's recall point estimate is high
+(0.961) but its *lower* confidence bound (0.904) only barely clears 0.85, while Youden's J scores the
+point estimate alone and is pulled toward 0.4's lower false-alarm rate. This is not corrected here -
+Layer 1's own threshold is Aqsa's call under her own doc - it is left as an open inconsistency for the
+team to notice: the two calibrated thresholds in this repo were not chosen by the same rule.
+
+This does not touch `llm_only_threshold` or the test split: `llm_only_threshold` still needs its own
+collection + calibration first (section 5), and T38 should still evaluate on the test split exactly
+once, after every threshold that feeds into it is set.
 
 ## 7. Relation to the Layer 1 calibration work
 

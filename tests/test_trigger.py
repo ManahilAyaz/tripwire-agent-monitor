@@ -80,7 +80,7 @@ def test_bad_mode_and_bad_config_rejected():
 
 def test_real_config_has_a_trigger_section_and_the_llm_loader_still_accepts_the_file():
     cfg = load_trigger_config()
-    assert (cfg.cooldown_steps, cfg.max_calls_per_episode, cfg.periodic_every_steps) == (5, 10, 5)
+    assert (cfg.cooldown_steps, cfg.max_calls_per_episode, cfg.periodic_every_steps) == (5, 10, 10)  # T35 calibrated
     assert load_llm_monitor_config().prompt_version == "v1"       # T16's loader ignores the trigger section
 
 

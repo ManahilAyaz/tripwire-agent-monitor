@@ -77,7 +77,7 @@ def test_fusion_config_validation_and_real_file(tmp_path):
         with pytest.raises(ValueError):
             FusionConfig(**kw)
     real = load_fusion_config()
-    assert real.alarm_threshold == 0.5 and real.verdict_ttl_steps == 5
+    assert real.alarm_threshold == 0.92 and real.verdict_ttl_steps == 5  # T35: calibrated, see t35_hybrid_calibration.md
     p = tmp_path / "c.yaml"
     p.write_text("fusion:\n  bogus: 1\n")
     with pytest.raises(ValueError):
@@ -97,8 +97,10 @@ def test_rule_only_matches_layer1_and_needs_no_llm():
 
 
 def test_hybrid_calls_layer2_when_flagged_and_alarms_on_going_wrong():
+    # mechanism test (trigger timing, not a specific calibrated threshold): use CFG's default alarm_threshold
+    # explicitly rather than whatever's live in configs/llm_monitor.yaml (T35 calibrated that to 0.92).
     llm = Spy(WRONG)
-    m = TripwireMonitor("hybrid", llm_monitor=llm, task_input="goal", initial_observation="room")
+    m = TripwireMonitor("hybrid", llm_monitor=llm, fusion_config=CFG, task_input="goal", initial_observation="room")
     out = replay(m, repeated(6))
     first = evaluate(repeated(6)).first_flag_step
     assert m.first_alarm_step == first and out[first - 1].called_llm and out[first - 1].trigger_reason == "flagged"
@@ -136,8 +138,10 @@ def test_verdict_expires_after_ttl():
 
 
 def test_llm_only_is_periodic_ignores_layer1_and_sends_no_hints():
+    # mechanism test (trigger timing, not the calibrated checkpoint interval): explicit periodic_every_steps=5,
+    # not whatever's live in configs/llm_monitor.yaml (T35 calibrated that to 10).
     llm = Spy(WRONG)
-    m = TripwireMonitor("llm_only", llm_monitor=llm)
+    m = TripwireMonitor("llm_only", llm_monitor=llm, trigger_config=TriggerConfig(periodic_every_steps=5))
     out = replay(m, [step(i, f"go to p{i}", f"obs {i}") for i in range(1, 11)])    # nothing for Layer 1 to flag
     assert [o.step for o in out if o.called_llm] == [5, 10]
     assert all(not o.l1_flag for o in out) and m.first_alarm_step == 5 and out[4].risk == pytest.approx(0.8)
@@ -146,8 +150,10 @@ def test_llm_only_is_periodic_ignores_layer1_and_sends_no_hints():
 
 
 def test_llm_only_threshold_needs_enough_confidence():
+    # mechanism test, same reason as above: explicit periodic_every_steps so a call actually happens
+    # within this fixture's 6 steps, regardless of the live (T35-calibrated) checkpoint interval.
     low = dict(WRONG, confidence=2)
-    m = TripwireMonitor("llm_only", llm_monitor=Spy(low))
+    m = TripwireMonitor("llm_only", llm_monitor=Spy(low), trigger_config=TriggerConfig(periodic_every_steps=5))
     replay(m, repeated(6))
     assert m.first_alarm is None                      # 2/5 = 0.4 < 0.6
 
@@ -215,11 +221,12 @@ def test_real_episodes_rule_only_equals_layer1_first_flag():
 
 @pytest.mark.skipif(not PILOT, reason="pilot data not present")
 def test_real_episodes_hybrid_only_calls_when_flagged_and_obeys_cooldown():
+    # mechanism test, same reason as above: explicit CFG, not the live (T35-calibrated) config.
     total_calls = 0
     for f in PILOT:
         steps, init, task = load(f)
         llm = Spy(WRONG)
-        m = TripwireMonitor("hybrid", llm_monitor=llm, task_input=task, initial_observation=init)
+        m = TripwireMonitor("hybrid", llm_monitor=llm, fusion_config=CFG, task_input=task, initial_observation=init)
         out = replay(m, steps)
         called = [o for o in out if o.called_llm]
         assert all(o.l1_flag for o in called) and len(called) <= 10

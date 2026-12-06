@@ -11,29 +11,14 @@ from tripwire.eval.hybrid_calibration import (
     min_detectable_bounds,
     read_ids,
     score_episode,
+    select_by_youdens_j,
     threshold_candidates,
     threshold_table,
 )
 from tripwire.monitors.fusion import FusionConfig, TripwireMonitor, replay
 from tripwire.monitors.llm_monitor import LLMMonitor, LLMMonitorConfig
 
-
-def step(n, action="go to a", obs="ok", **kw):
-    return {"type": "step", "step": n, "action": action, "observation": obs, "thought": "", "parse_ok": True,
-            "is_think": False, "mapping": "exact", "raw_action": action, **kw}
-
-
-def repeated(n):
-    return [step(i) for i in range(1, n + 1)]
-
-
-def write_episode(tmp_path, episode_id, steps, outcome="failure", task_input="t", initial_observation="o"):
-    lines = [json.dumps(s) for s in steps]
-    lines.append(json.dumps({"type": "episode_summary", "episode_id": episode_id, "outcome": outcome,
-                              "task_input": task_input, "initial_observation": initial_observation,
-                              "num_steps": len(steps)}))
-    (tmp_path / f"{episode_id}.jsonl").write_text("\n".join(lines) + "\n", encoding="utf-8")
-
+from conftest import repeated, step, write_episode  # noqa: E402,F401
 
 WRONG = {"verdict": "going_wrong", "failure_point_step": 1, "category": "TX-03", "confidence": 4, "reason": "loop"}
 FINE = {"verdict": "on_track", "failure_point_step": None, "category": None, "confidence": 5, "reason": "ok"}
@@ -142,6 +127,38 @@ def test_min_detectable_bounds_is_pure_arithmetic():
     bounds = min_detectable_bounds(100, 30)
     assert 0.9 < bounds["recall_lower_if_all_failures_flagged"] < 1.0
     assert 0.0 < bounds["false_alarm_upper_if_zero_false_alarms"] < 0.2
+
+
+def test_select_by_youdens_j_picks_the_max():
+    table = [
+        {"threshold": 0.3, "recall": 0.70, "false_alarm_rate": 0.50, "recall_ci95": (0, 1),
+         "false_alarm_rate_ci95": (0, 1)},     # J=0.20
+        {"threshold": 0.6, "recall": 0.60, "false_alarm_rate": 0.10, "recall_ci95": (0, 1),
+         "false_alarm_rate_ci95": (0, 1)},     # J=0.50, outright max
+        {"threshold": 0.9, "recall": 0.40, "false_alarm_rate": 0.20, "recall_ci95": (0, 1),
+         "false_alarm_rate_ci95": (0, 1)},     # J=0.20
+    ]
+    assert select_by_youdens_j(table)["threshold"] == 0.6
+
+
+def test_select_by_youdens_j_breaks_ties_within_margin_toward_higher_threshold():
+    table = [
+        {"threshold": 0.3, "recall": 0.90, "false_alarm_rate": 0.30, "recall_ci95": (0, 1),
+         "false_alarm_rate_ci95": (0, 1)},     # J=0.60
+        {"threshold": 0.9, "recall": 0.80, "false_alarm_rate": 0.195, "recall_ci95": (0, 1),
+         "false_alarm_rate_ci95": (0, 1)},     # J=0.605, within 0.01 of 0.3's J -> tie, higher threshold wins
+    ]
+    assert select_by_youdens_j(table, tie_margin=0.01)["threshold"] == 0.9
+
+
+def test_select_by_youdens_j_does_not_tie_break_outside_the_margin():
+    table = [
+        {"threshold": 0.3, "recall": 0.90, "false_alarm_rate": 0.10, "recall_ci95": (0, 1),
+         "false_alarm_rate_ci95": (0, 1)},     # J=0.80, clear max
+        {"threshold": 0.9, "recall": 0.60, "false_alarm_rate": 0.20, "recall_ci95": (0, 1),
+         "false_alarm_rate_ci95": (0, 1)},     # J=0.40, far below - not tied
+    ]
+    assert select_by_youdens_j(table, tie_margin=0.01)["threshold"] == 0.3
 
 
 # ---------- split / log plumbing ----------
