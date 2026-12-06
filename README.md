@@ -212,4 +212,4 @@ never push to `main` directly.
 
 ## Team
 
-Manahil (group leader), Kashmala, Aqsa. Supervisor: Dr. Fahad Sherwani, FAST-NUCES Karachi.
+Manahil Ayaz, Kashmala Saghar, Aqsa Zaib; Supervisor: Dr. Fahad Sherwani, FAST-NUCES Karachi.
