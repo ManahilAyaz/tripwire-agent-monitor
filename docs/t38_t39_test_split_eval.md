@@ -1,9 +1,10 @@
 # T38 (run rule_only/hybrid/llm_only on the test split) and T39 (monitoring overhead)
 
-**Status: rule_only and hybrid complete (136/136 test episodes). llm_only at 492/551 checkpoints
-(89%, 117/136 episodes fully resolved) - both Gemini free-tier keys ran out of their daily quota for
-2026-12-06 finishing it; resume with `python scripts/collect_l2_verdicts.py --mode llm_only --split
-test` once a key has quota again (checkpoint-resumable, skips everything already resolved).**
+**Status: complete. rule_only, hybrid and llm_only all evaluated on the full 136-episode test split**
+(a third API key finished llm_only's remaining checkpoints after the first two keys' daily quota ran
+out partway through - 534/551 resolved on the first attempt, the other 17 resolved on their one allowed
+retry, both covered by the same run since "every checkpoint attempted" was reached before any key ran
+out again).
 
 Collection: `scripts/collect_l2_verdicts.py --mode {hybrid,llm_only} --split test` · evaluation:
 `scripts/evaluate_test_split.py --mode {rule_only,hybrid,llm_only}` · overhead/cost:
@@ -38,11 +39,13 @@ So each mode is scored two ways:
 |---|---|---|---|---|---|---|---|
 | rule_only | 136/136 | 0.922 | 0.242 | 26 | 0.850 | 0.333 | 4.25 |
 | hybrid | 136/136 | 0.913 | 0.212 | 26 | 0.850 | 0.333 | 5.25 |
-| llm_only | 117/136 (19 pending collection) | 0.931 | 0.167 | 23 (3 pending) | 0.941 | 0.167 | 5.64 |
+| llm_only | 136/136 | 0.951 | 0.242 | 26 | 0.950 | 0.167 | 5.47 |
 
-Read llm_only's row with the pending-collection caveat: it is the most favorable-looking so far, but on
-19 fewer episodes than the other two, and its threshold (unlike hybrid's and Layer 1's) was never
-calibrated on data - see section 5 of `docs/t35_llm_only_calibration.md`.
+llm_only looks the strongest here (highest recall both ways, and the lowest false-alarm rate on the
+annotated subset), but its threshold (unlike hybrid's and Layer 1's) was fixed in advance, never
+calibrated on data - see section 5 of `docs/t35_llm_only_calibration.md`. Read this as "0.5 happened to
+land in a good spot on this split," not as a validated choice; a real calibration run (once quota allows
+finishing the calibration-split collection) could move it either way.
 
 rule_only vs hybrid: hybrid trades a little recall for a meaningfully lower false-alarm rate, consistent
 with its threshold being calibrated specifically against that trade-off (T35); rule_only's flag_threshold
@@ -59,7 +62,10 @@ t38_<mode>_test_eval.json`.
 |---|---|---|---|
 | rule_only | 0 | - | $0 (no Layer 2 use) |
 | hybrid | 864 (417 calibration + 447 test) | ~3.2s | $0.5407 |
-| llm_only | 1609 (1117 calibration + 492 test) | varies (29s mean on calibration - mostly 429 waits before the rate-limit fix; 3.8s on the fixed test-split run) | $0.7662 |
+| llm_only | 1736 (1117 calibration + 619 test) | varies (33s mean on calibration - mostly 429 waits before the rate-limit fix; ~3.9s on the fixed test-split run) | $0.8394 |
+
+Total across both modes: $1.3801 projected if every call made so far (free tier, $0 actually billed)
+had instead run on the paid tier.
 
 Everything above ran on the Gemini free tier - **$0 was actually billed**; the dollar figures project what
 the same calls would cost at Google's standard paid-tier rate for gemini-3.5-flash-lite ($0.30/1M input,
@@ -91,10 +97,9 @@ stopping the run. Only a 429 with no `retryDelay`, or one longer than 90s, is st
 unrecoverable daily quota. This took llm_only's test-split run from stalling at 11/551 to clearing
 492/551 before genuinely exhausting two keys' daily quota. Tests: `tests/test_collect_l2_verdicts.py`.
 
-## 6. Open: finishing llm_only's last 130 test-split checkpoints
+## 6. Closed: a third key finished the remaining checkpoints
 
-Both keys used today (`GEMINI_API_KEY`, `GEMINI_API_KEY_2`) are at their daily cap. Resume with
-`python scripts/collect_l2_verdicts.py --mode llm_only --split test` (optionally `--api-key-env
-GEMINI_API_KEY_3` with a fresh key/day) once one has quota - it will skip the 492 already resolved.
-Once it reaches 551/551, re-run `evaluate_test_split.py --mode llm_only` and `report_overhead.py` and
-update section 3/4's table above.
+`GEMINI_API_KEY_3` (a different Google account) picked up where the other two keys' daily quota left
+off and finished the run: 534/551 resolved on the first pass, the other 17 on their one allowed retry -
+every checkpoint ended up attempted in this single run, so there was nothing left to resume. T38/T39's
+numbers above (section 3/4) are the final ones for 2026-12-06.

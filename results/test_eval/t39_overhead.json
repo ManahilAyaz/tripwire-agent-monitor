@@ -51,17 +51,17 @@
         "estimated_cost_usd": 0.4826
       },
       "test": {
-        "n_calls": 492,
-        "n_valid": 413,
-        "n_invalid_or_error": 79,
-        "mean_latency_s": 3.805,
+        "n_calls": 619,
+        "n_valid": 516,
+        "n_invalid_or_error": 103,
+        "mean_latency_s": 3.948,
         "max_latency_s": 100.792,
-        "estimated_input_tokens": 724692,
-        "estimated_output_tokens": 26489,
-        "estimated_cost_usd": 0.2836
+        "estimated_input_tokens": 913332,
+        "estimated_output_tokens": 33122,
+        "estimated_cost_usd": 0.3568
       }
     },
-    "total_calls": 1609,
-    "total_estimated_cost_usd": 0.7662
+    "total_calls": 1736,
+    "total_estimated_cost_usd": 0.8394
   }
 }
