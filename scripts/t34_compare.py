@@ -61,9 +61,12 @@ def kappa(pairs, labels):
 def dtype_step_label(va, vb):
     if "uncertain" in (va, vb):
         return "ambiguous_observation"
-    if {va, vb} == {"suspicious", "failure_related"}:
+    if (
+        (va == "suspicious" and vb == "failure_related")
+        or (va == "failure_related" and vb == "suspicious")
+    ):
         return "evidence_bar_interpretation"
-    return "pattern_boundary"  # one annotator treats the step as normal, the other as part of a pattern
+    return "pattern_boundary"
 
 
 def main():
