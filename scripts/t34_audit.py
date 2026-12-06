@@ -31,23 +31,41 @@ MAP = {"success": ("success", "task_completed"), "failure": ("failure", "environ
        "max_steps": ("failure", "step_limit"), "error": ("inconclusive", "infrastructure_error")}
 
 
+
 def jl(path):
     return [json.loads(x) for x in Path(path).read_text(encoding="utf-8").splitlines() if x.strip()]
 
 
+def safe_episode_path(folder, ep):
+    if not isinstance(ep, str) or ep not in EPISODES:
+        raise ValueError(f"Unexpected episode ID: {ep!r}")
+
+    base = Path(folder).resolve()
+    candidate = (base / f"{ep}.jsonl").resolve()
+
+    if candidate.parent != base:
+        raise ValueError(f"Episode path escapes its directory: {ep!r}")
+
+    return candidate
+
+
 def raw(ep):
     steps, summ = {}, None
-    for r in jl(REPO / "data/raw/full" / f"{ep}.jsonl"):
+    raw_dir = REPO / "data" / "raw" / "full"
+
+    for r in jl(safe_episode_path(raw_dir, ep)):
         if r.get("type") == "step" and not r.get("is_think"):
             steps[r["step"]] = r
         elif r.get("type") == "episode_summary":
             summ = r
+
     return steps, summ
 
 
 def ann(folder, ep):
-    rows = jl(Path(folder) / f"{ep}.jsonl")
+    rows = jl(safe_episode_path(folder, ep))
     return rows[0], {r["step"]: r for r in rows[1:]}, rows[1:]
+
 
 
 def nh(s):
