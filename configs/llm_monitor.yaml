@@ -13,21 +13,29 @@ max_output_tokens: 1024        # generous: some Gemini models count hidden "thin
 max_retries: 5                 # 429 / 5xx only, exponential backoff (reuses call_with_retry from agent/groq_client.py)
 include_thought: false         # the agent's `thought` stays hidden from monitors until the team/supervisor decide
 
-# --- T29: when Layer 2 is called. Provisional, not validated on data.
+# --- T29: when Layer 2 is called. cooldown_steps/max_calls_per_episode (hybrid's on_flag trigger) are
+# still provisional. periodic_every_steps (llm_only's checkpoint interval) is CALIBRATED (T35,
+# docs/t35_llm_only_calibration.md): fixed at 10 for the collection run that produced
+# l2_verdicts_llm_only.jsonl, so T38's test-split run must use the same value or the verdict log and a
+# fresh replay will disagree on how many calls an episode makes.
 trigger:
   cooldown_steps: 5
   max_calls_per_episode: 10
-  periodic_every_steps: 5
+  periodic_every_steps: 10
 
 
 # --- T30: how Layer 1 and Layer 2 are fused into one risk score and an alarm.
 # alarm_threshold is CALIBRATED (T35, docs/t35_hybrid_calibration.md section 6): the proposal's
 # <=10% false-alarm target (95% CP) is infeasible with only 33 calibration successes, so the fallback
 # rule (maximize Youden's J, ties within 0.01 broken toward the higher threshold) was applied instead.
-# llm_only_threshold is still PROVISIONAL, NOT calibrated - T35's llm_only collection is in progress.
+# llm_only_threshold is FIXED, NOT calibrated (decision 2026-12-06, see docs/t35_llm_only_calibration.md):
+# the Gemini free-tier quota (500 calls/day/key, two keys tried) could not get through enough of the
+# calibration split's 549 checkpoints to run the same Youden's J selection hybrid got, so it is fixed in
+# advance at the natural midpoint (0.5 = going_wrong with confidence >= 3, the same reading the old
+# provisional 0.6 used) so T38/T39 are not blocked on it.
 fusion:
   alarm_threshold: 0.920       # hybrid: alarm when the fused risk reaches this
-  llm_only_threshold: 0.6      # llm_only: alarm when the verdict score reaches this (0.6 = going_wrong with confidence >= 3)
+  llm_only_threshold: 0.5      # llm_only: alarm when the verdict score reaches this (0.5 = going_wrong with confidence >= 3)
   l2_weight: 1.0               # how much a going_wrong verdict counts (0..1)
   on_track_discount: 0.5       # how much a confident on_track verdict lowers Layer 1 risk (0..1)
   verdict_ttl_steps: 5         # a Layer 2 verdict is used for this many steps after it was made

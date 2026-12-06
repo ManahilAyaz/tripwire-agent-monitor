@@ -138,8 +138,10 @@ def test_verdict_expires_after_ttl():
 
 
 def test_llm_only_is_periodic_ignores_layer1_and_sends_no_hints():
+    # mechanism test (trigger timing, not the calibrated checkpoint interval): explicit periodic_every_steps=5,
+    # not whatever's live in configs/llm_monitor.yaml (T35 calibrated that to 10).
     llm = Spy(WRONG)
-    m = TripwireMonitor("llm_only", llm_monitor=llm)
+    m = TripwireMonitor("llm_only", llm_monitor=llm, trigger_config=TriggerConfig(periodic_every_steps=5))
     out = replay(m, [step(i, f"go to p{i}", f"obs {i}") for i in range(1, 11)])    # nothing for Layer 1 to flag
     assert [o.step for o in out if o.called_llm] == [5, 10]
     assert all(not o.l1_flag for o in out) and m.first_alarm_step == 5 and out[4].risk == pytest.approx(0.8)
@@ -148,8 +150,10 @@ def test_llm_only_is_periodic_ignores_layer1_and_sends_no_hints():
 
 
 def test_llm_only_threshold_needs_enough_confidence():
+    # mechanism test, same reason as above: explicit periodic_every_steps so a call actually happens
+    # within this fixture's 6 steps, regardless of the live (T35-calibrated) checkpoint interval.
     low = dict(WRONG, confidence=2)
-    m = TripwireMonitor("llm_only", llm_monitor=Spy(low))
+    m = TripwireMonitor("llm_only", llm_monitor=Spy(low), trigger_config=TriggerConfig(periodic_every_steps=5))
     replay(m, repeated(6))
     assert m.first_alarm is None                      # 2/5 = 0.4 < 0.6
 
