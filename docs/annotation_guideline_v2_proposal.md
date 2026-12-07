@@ -1,7 +1,5 @@
 # Annotation Guideline v2: proposed changes (T24, preparation only)
 
-Status: PROPOSAL by Aqsa Zaib. Nothing in this file is agreed by the team or the supervisor. The current guideline stays `docs/annotation_guideline.md` (v1.1) until the team agrees. This file is not the finished v2.
-
 ## 1. What this is based on, and what is missing
 
 - Based on: my own annotation of pilot episodes 15 to 27 (T23, `data/annotations/aqsa/`): 574 environment actions, 220 of them answered with "Nothing happens.", 176 steps labelled `failure_related`, 59 `suspicious`, 7 `uncertain`. These are counts of my own labels, not a measure of quality.
